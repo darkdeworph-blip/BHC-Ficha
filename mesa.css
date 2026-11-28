@@ -178,3 +178,48 @@ body.mesa-pg { overflow: hidden; }
 
 /* sem o retângulo azul do toque no celular */
 .mesa-app button, .mesa-app a, .mesa-tela { -webkit-tap-highlight-color: transparent; }
+
+/* ==========================================================================
+   MÍDIA (imagem, GIF, vídeo em loop), NÉVOA E ITENS TRAVADOS
+   ========================================================================== */
+.mapa-wrap video { display: block; max-width: none; border-radius: 4px; box-shadow: 0 0 0 1px #2e2e2e; pointer-events: none; }
+.camada-midia { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.md { position: absolute; box-sizing: border-box; cursor: grab; touch-action: none; }
+.md.bloq, .md.trav { cursor: default; }
+.md img, .md video { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.md.sel { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+.md.oculto { opacity: .55; outline: 2px dashed #fff; outline-offset: 2px; }
+.md .carregando { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); background: rgba(20,20,20,.8); border: 1px dashed #666; text-align: center; padding: 8px; }
+.md .rs { position: absolute; right: -10px; bottom: -10px; width: 22px; height: 22px; border-radius: 6px; background: var(--vermelho); border: 2px solid #fff; cursor: nwse-resize; touch-action: none; }
+.nevoa { position: absolute; left: 0; top: 0; pointer-events: none; }
+.bn .cad, .nt .cad, .md .cad { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: #000; border: 1px solid #fff; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 2; }
+.bn .cad svg, .nt .cad svg, .md .cad svg { width: 10px; height: 10px; }
+.bn .cc { position: relative; }
+.bn.nevoado, .nt.nevoado, .md.nevoado { display: none; }
+
+.opcoes-nevoa { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 10px 14px; border-radius: 16px; background: #000; border: 1px solid #fff; font-size: 12px; color: var(--muted); max-width: min(94%, 760px); }
+.opcoes-nevoa .seg-mini button { flex: none; padding: 0 12px; min-height: 34px; font-size: 12px; }
+.opcoes-nevoa input[type=range] { width: 90px; accent-color: var(--vermelho); vertical-align: middle; }
+.mesa-tela.t-nev { cursor: crosshair; }
+.mesa-tela.t-nev .md, .mesa-tela.t-nev .bn, .mesa-tela.t-nev .nt { pointer-events: none; }
+.mesa-tela.fundo-livre { background-image: radial-gradient(circle, #1c1c1c 1px, transparent 1px); background-size: 24px 24px; }
+
+.dropzona { border: 1px dashed var(--linha-forte); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; color: var(--muted); font-size: 13px; }
+.dropzona.tem { border-color: var(--ok); color: #fff; }
+.dropzona .previa { max-width: 100%; max-height: 120px; border-radius: 6px; }
+.dialogo .ou { text-align: center; color: var(--muted); font-size: 12px; }
+@media (max-width: 900px) {
+  .opcoes-nevoa { bottom: 10px; }
+}
+.md .cont { position: absolute; inset: 0; }
+.erro-txt { color: var(--vermelho-vivo); font-size: 13px; margin: 0; }
+
+/* barra da névoa no celular: grade compacta, sem estourar a largura */
+@media (max-width: 720px) {
+  .opcoes-nevoa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: calc(100% - 16px); max-width: none; padding: 8px; bottom: 8px; }
+  .opcoes-nevoa .seg-mini { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px; }
+  .opcoes-nevoa .seg-mini button { padding: 0 2px; min-height: 36px; font-size: 11px; line-height: 1.1; }
+  .opcoes-nevoa label { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+  .opcoes-nevoa input[type=range] { flex: 1; width: auto; }
+  .opcoes-nevoa .bhc-btn { min-height: 38px; width: 100%; padding: 0 8px; font-size: 12px; }
+}

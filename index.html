@@ -18,9 +18,8 @@
   })();
 </script>
 </head>
-<body>
+<body class="inicio-pg">
 
-<!-- ícones usados na página (desenhados uma vez só) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="d20" viewBox="0 0 100 100">
     <polygon points="50,3 96,27 96,73 50,97 4,73 4,27" fill="#fff"/>
@@ -30,119 +29,36 @@
   </symbol>
 </svg>
 
-<header class="bhc-top">
-  <a class="bhc-marca" href="./" aria-label="Black Hole Clube — início">
-    <svg aria-hidden="true"><use href="#d20"/></svg>
-    <span>Black Hole Clube</span>
-  </a>
-  <div class="bhc-top-dir">
-    <span class="bhc-status" id="status"><i></i><span id="statusTxt">Modo local</span></span>
-    <button class="bhc-quadro" id="btnMenu" type="button" aria-label="Menu" aria-haspopup="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-    <div class="bhc-eu" id="eu" hidden>
-      <div class="av" id="euAv">?</div>
-      <div><strong id="euNome"></strong><span id="euPapel"></span></div>
-    </div>
-  </div>
+<header class="ini-topo">
+  <span class="bhc-status" id="status"><i></i><span id="statusTxt">Modo local</span></span>
+  <button class="bhc-quadro" id="btnMenu" type="button" aria-label="Menu" aria-haspopup="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
 </header>
 
-<main class="bhc-main">
+<main class="ini-centro">
+  <svg class="ini-dado" aria-hidden="true"><use href="#d20"/></svg>
+  <span class="ini-ola" id="ola">Bem-vindo</span>
+  <h1 id="campanha">Black Hole Clube</h1>
+  <p class="ini-sessao" id="sessaoLinha" hidden><span class="rot">Próxima sessão</span> <strong id="proxima">a combinar</strong></p>
 
-  <section class="bhc-hero" aria-label="Campanha">
-    <div class="arte" aria-hidden="true"><svg width="100%" height="100%" viewBox="0 0 520 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="display:block"><rect width="520" height="300" fill="#060001"/><circle cx="30" cy="40" r="1.4" fill="#f7d6bf" opacity="0.9"/><circle cx="70" cy="250" r="1.1" fill="#f7d6bf" opacity="0.7"/><circle cx="120" cy="90" r="1" fill="#f7d6bf" opacity="0.6"/><circle cx="450" cy="50" r="1.5" fill="#f7d6bf" opacity="0.9"/><circle cx="490" cy="200" r="1.2" fill="#f7d6bf" opacity="0.8"/><circle cx="400" cy="270" r="1" fill="#f7d6bf" opacity="0.6"/><circle cx="330" cy="30" r="1.1" fill="#f7d6bf" opacity="0.7"/><circle cx="60" cy="170" r="1.2" fill="#f7d6bf" opacity="0.8"/><circle cx="510" cy="110" r="1" fill="#f7d6bf" opacity="0.6"/><circle cx="150" cy="270" r="1.3" fill="#f7d6bf" opacity="0.8"/><path d="M90 50h10M95 45v10" stroke="#f7d6bf" stroke-width="1.2" opacity=".8"/><path d="M465 150h10M470 145v10" stroke="#f7d6bf" stroke-width="1.2" opacity=".8"/><path d="M375 40h10M380 35v10" stroke="#f7d6bf" stroke-width="1.2" opacity=".8"/><g transform="rotate(-14 260 150)"><ellipse cx="260" cy="150" rx="255" ry="64" fill="#5e0716"/><ellipse cx="260" cy="150" rx="218" ry="52" fill="#9c0f26"/><ellipse cx="260" cy="150" rx="182" ry="41" fill="#d42a4f"/><ellipse cx="260" cy="150" rx="148" ry="32" fill="#f06f93"/><ellipse cx="260" cy="150" rx="114" ry="23" fill="#f7d6bf"/></g><circle cx="260" cy="150" r="54" fill="#000"/><path d="M206 150A54 54 0 0 1 314 150" fill="none" stroke="#f7d6bf" stroke-width="7"/><path d="M206 150A54 54 0 0 1 314 150" fill="none" stroke="#f06f93" stroke-width="3" transform="translate(0 -9) scale(1)" opacity=".0"/><path d="M204 160Q262 196 322 140" fill="none" stroke="#d42a4f" stroke-width="12" stroke-linecap="round"/><path d="M208 158Q262 190 318 140" fill="none" stroke="#f7d6bf" stroke-width="4" stroke-linecap="round"/></svg></div>
-    <div class="veu" aria-hidden="true"></div>
-    <div class="texto">
-      <span class="ola" id="ola">Bem-vindo</span>
-      <h1 id="campanha">Black Hole Clube</h1>
-      <div class="sessao">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#CC0000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-        <span><span class="rot">Próxima sessão</span> &nbsp;<strong id="proxima">a combinar</strong></span>
-      </div>
-    </div>
-  </section>
+  <div class="ini-botoes">
+    <a class="bhc-btn verm ini-grande" href="mesa.html" id="btnMesa">Entrar na mesa</a>
+    <a class="bhc-btn ini-grande" href="ficha.html" id="btnFicha">Minha ficha</a>
+  </div>
 
-  <div class="bhc-div" aria-hidden="true"><svg><use href="#d20"/></svg></div>
-
-  <section class="bhc-cartoes">
-    <a class="bhc-card mesa" href="mesa.html" id="cartaoMesa">
-      <div class="linha">
-        <h2>Mesa</h2>
-        <span class="selo" id="seloMesa"><i></i><span id="seloMesaTxt">Mesa fechada</span></span>
-      </div>
-      <span class="sub" id="cenaAtual">Entre pelo link que a Artemis manda com /mesa.</span>
-      <div class="bhc-gente">
-        <span class="bhc-rot">Na mesa agora</span>
-        <div id="gente"><span class="vazio" style="font-size:13px;color:#a6a6a6">Ninguém conectado.</span></div>
-      </div>
-      <div class="bhc-miniatura" id="miniatura" aria-hidden="true">
-        <i style="left:10%;top:16%;width:38%;height:50%"></i>
-        <i style="left:54%;top:24%;width:34%;height:56%"></i>
-        <b style="left:22%;top:30%;background:#F3E6D4"></b>
-        <b style="left:36%;top:44%;background:#D9DEEB"></b>
-        <b style="left:68%;top:40%;background:#CC0000"></b>
-      </div>
-      <span class="bhc-btn verm acao">Entrar na mesa
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-
-    <a class="bhc-card ficha" href="ficha.html" id="cartaoFicha">
-      <h2>Minha ficha</h2>
-      <div class="bhc-boneco-card">
-        <div class="foto" id="fichaFoto"><svg width="64" height="64" viewBox="0 0 98 98" aria-hidden="true"><circle cx="49" cy="38" r="17" fill="#8A91A6"/><ellipse cx="49" cy="96" rx="31" ry="30" fill="#8A91A6"/></svg></div>
-        <div class="nome"><span id="fichaNome">Personagem sem nome</span><small id="fichaEstado"></small></div>
-      </div>
-      <div class="bhc-barras">
-        <div class="bhc-barra"><span>Vida</span><div class="tr"><i id="bVida" style="width:0;background:#CC0000"></i></div><span id="tVida">0/0</span></div>
-        <div class="bhc-barra"><span>Sanidade</span><div class="tr"><i id="bSani" style="width:0;background:#561269"></i></div><span id="tSani">0/0</span></div>
-        <div class="bhc-barra"><span>Vontade</span><div class="tr"><i id="bForca" style="width:0;background:#CC7A00"></i></div><span id="tForca">0/0</span></div>
-      </div>
-      <span class="sub" id="fichaSync" style="margin-top:auto">Salva neste navegador.</span>
-      <span class="bhc-btn acao">Abrir ficha</span>
-    </a>
-  </section>
-
-  <section class="bhc-atalhos" aria-label="Atalhos">
-    <a class="bhc-atalho" href="mesa.html#fichas" id="atFichas" hidden>
-      <div class="topo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.7 0 4.5 1.8 4.5 4.5"/></svg>
-        <span class="tag">Só mestre</span></div>
-      <div><strong>Fichas da mesa</strong><p>Ver e ajustar todos os personagens</p></div>
-    </a>
-    <a class="bhc-atalho" href="ficha.html#anotacoes">
-      <div class="topo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg></div>
-      <div><strong>Anotações</strong><p>Páginas livres, salvas no PDF</p></div>
-    </a>
-    <a class="bhc-atalho" href="#" id="atLivro" aria-disabled="true">
-      <div class="topo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5z"/><path d="M4 19.5V21h16"/></svg></div>
-      <div><strong>Livro de regras</strong><p id="livroTxt">Em breve</p></div>
-    </a>
-    <a class="bhc-atalho" href="ficha.html#config">
-      <div class="topo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></div>
-      <div><strong>Configurações</strong><p>Tema, rolagem e fundo do site</p></div>
-    </a>
-  </section>
-
-  <section id="atividade" hidden>
-    <h2 class="bhc-tabela-t">Atividade recente</h2>
-    <div class="bhc-tabela">
-      <div class="cab"><span>O que aconteceu</span><span>Quando</span></div>
-      <div id="atividadeLista"></div>
-    </div>
-  </section>
-
-  <footer class="bhc-rodape">
-    <div class="bhc-div" aria-hidden="true"><svg width="44" height="53" viewBox="0 0 100 120" aria-hidden="true" style="display:block;flex:none"><defs><linearGradient id="vzind2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1464"/><stop offset=".55" stop-color="#4a1d8f"/><stop offset="1" stop-color="#b0357f"/></linearGradient></defs><rect x="30" y="98" width="15" height="18" rx="6" fill="#f3e6d4"/><rect x="55" y="98" width="15" height="18" rx="6" fill="#f3e6d4"/><rect x="24" y="60" width="52" height="44" rx="18" fill="#f3e6d4" stroke="#d9c4ad" stroke-width="1.5"/><rect x="24" y="74" width="52" height="6" fill="#e9a3b8"/><circle cx="19" cy="82" r="9" fill="#f3e6d4" stroke="#d9c4ad" stroke-width="1.5"/><circle cx="81" cy="82" r="9" fill="#f3e6d4" stroke="#d9c4ad" stroke-width="1.5"/><circle cx="50" cy="38" r="31" fill="#f3e6d4" stroke="#d9c4ad" stroke-width="1.5"/><ellipse cx="50" cy="40" rx="23" ry="19" fill="url(#vzind2)" stroke="#c9b49c" stroke-width="2"/><circle cx="40" cy="34" r="1.6" fill="#fff"/><circle cx="58" cy="30" r="1.2" fill="#fff"/><circle cx="62" cy="46" r="1.4" fill="#fff"/><circle cx="44" cy="48" r="1" fill="#fff"/><ellipse cx="50" cy="40" rx="15" ry="5" fill="none" stroke="#ff7ab6" stroke-width="1.6" transform="rotate(-20 50 40)"/><ellipse cx="38" cy="29" rx="5" ry="3" fill="#fff" opacity=".35" transform="rotate(-30 38 29)"/><g transform="translate(37 82) scale(.26)"><polygon points="50,3 96,27 96,73 50,97 4,73 4,27" fill="#fff" stroke="#000" stroke-width="4"/><ellipse cx="50" cy="52" rx="22" ry="9" fill="none" stroke="#CC0000" stroke-width="7" transform="rotate(-8 50 52)"/></g></svg></div>
-    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true" style="display:block;flex:none"><circle cx="20" cy="20" r="13" fill="none" stroke="#CC0000" stroke-width="3"/><ellipse cx="20" cy="20" rx="19" ry="6.5" fill="none" stroke="#CC0000" stroke-width="2.5" transform="rotate(-15 20 20)"/></svg>
-  </footer>
+  <p class="ini-info" id="mesaInfo"></p>
+  <p class="ini-info" id="fichaInfo" hidden></p>
 </main>
 
 <div class="bhc-fundo-gaveta" id="gavetaFundo" hidden></div>
 <aside class="bhc-gaveta" id="gaveta" aria-label="Menu" hidden>
   <h2>Menu</h2>
-  <a href="./">Início</a>
   <a href="mesa.html">Mesa</a>
   <a href="ficha.html">Minha ficha</a>
+  <a href="mesa.html#fichas" id="atFichas" hidden>Fichas da mesa (mestre)</a>
+  <a href="ficha.html#anotacoes">Anotações</a>
+  <a href="#" id="atLivro" hidden>Livro de regras</a>
   <a href="ficha.html#config">Configurações</a>
   <button class="item" id="btnSair" type="button" hidden>Desconectar da Artemis</button>
   <p class="fim">Os links da mesa e da ficha vêm da Artemis: use /mesa e /ficha link no Discord.</p>

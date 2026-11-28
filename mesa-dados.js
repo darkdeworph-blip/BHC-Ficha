@@ -10,8 +10,27 @@
      mesa_cenas/{cena}              nome, mapa (link), escala, grade, ativa
      mesa_cenas/{cena}/itens/{id}   bonecos, notas e traços do desenho
      mesa_presenca/{uid}            quem está conectado agora
+     mesa_midia/{mid}_{n}           imagem/GIF/vídeo enviado (em pedaços; some sozinho em 24 h)
      mesa_atividade/{id}            o que aconteceu (cena trocada, alguém entrou)
    ========================================================================== */
+
+/* Mídia enviada do aparelho (imagem, GIF, vídeo curto): vira texto base64 e é guardada em pedaços
+   de 600 mil caracteres (o Firestore aceita até ~1 MB por documento). É temporária: some junto com
+   a cena/item e o mestre limpa o que passou de 24 h ao abrir a mesa. */
+const PARTE = 600000;
+export const LIMITE_MIDIA = 3.4 * 1024 * 1024; // bytes (cerca de 7 pedaços)
+const blobParaBase64 = (blob) => new Promise((ok, erro) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1] || '');
+  r.onerror = () => erro(r.error);
+  r.readAsDataURL(blob);
+});
+const base64ParaBlob = (b64, tipo) => {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: tipo || 'application/octet-stream' });
+};
 
 const agora = () => Date.now();
 const novoId = () => Math.random().toString(36).slice(2, 10) + agora().toString(36).slice(-4);
@@ -31,6 +50,7 @@ export function criarLocal() {
   };
   const ouvir = (fn) => { ouvintes.add(fn); queueMicrotask(fn); return () => ouvintes.delete(fn); };
   const copia = (o) => JSON.parse(JSON.stringify(o));
+  const memoria = new Map(); // mídia enviada: só dura enquanto a página estiver aberta
 
   return {
     tipo: 'local',
@@ -61,6 +81,14 @@ export function criarLocal() {
       criar: async (cenaId, item) => { const id = novoId(); (dados.itens[cenaId] = dados.itens[cenaId] || {})[id] = { oculto: false, ...item }; salvar(); return id; },
       salvar: async (cenaId, id, patch) => { const o = (dados.itens[cenaId] || {})[id]; if (o) { Object.assign(o, patch, { atualizado: agora() }); salvar(); } },
       apagar: async (cenaId, id) => { if (dados.itens[cenaId]) { delete dados.itens[cenaId][id]; salvar(); } },
+      apagarLote: async (cenaId, ids) => { ids.forEach((id) => { if (dados.itens[cenaId]) delete dados.itens[cenaId][id]; }); salvar(); },
+      salvarLote: async (cenaId, lista) => { lista.forEach(([id, patch]) => { const o = (dados.itens[cenaId] || {})[id]; if (o) Object.assign(o, patch, { atualizado: agora() }); }); salvar(); },
+    },
+    midia: {
+      enviar: async (blob) => { const mid = novoId(); memoria.set(mid, URL.createObjectURL(blob)); return mid; },
+      obter: async (mid) => memoria.get(mid) || null,
+      apagar: async (mid) => { const u = memoria.get(mid); if (u) URL.revokeObjectURL(u); memoria.delete(mid); },
+      limparAntigas: async () => {},
     },
     presenca: {
       ouvir: (cb) => { queueMicrotask(() => cb([{ id: 'local', nome: 'Você', sigla: 'VC', cor: '#CC7A00', mestre: true, visto: agora() }])); return () => {}; },
@@ -93,6 +121,25 @@ export function criarFirebase(sessao) {
   const limpar = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
   const falhou = (onde) => (e) => { console.error('Mesa (' + onde + '):', e); throw e; };
   const erroOuvir = (onde) => (e) => console.warn('Mesa: sem acesso a ' + onde, e);
+  const cacheMidia = new Map(); // mid -> Promise<url do navegador>
+  const apagarPartes = async (snap) => { await Promise.all(snap.docs.map((d) => fb.deleteDoc(d.ref))); };
+  const carregarMidia = async (mid) => {
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      const snap = await fb.getDocs(fb.query(col('mesa_midia'), fb.where('mid', '==', mid)));
+      const partes = snap.docs.map((d) => d.data()).sort((a, b) => a.i - b.i);
+      if (partes.length && partes.length >= partes[0].n) {
+        return URL.createObjectURL(base64ParaBlob(partes.map((p) => p.dados).join(''), partes[0].tipo));
+      }
+      await new Promise((r) => setTimeout(r, 900)); // ainda chegando: espera um pouco
+    }
+    return null;
+  };
+
+  const dadosMidiaApagar = async (mid) => {
+    const snap = await fb.getDocs(fb.query(col('mesa_midia'), fb.where('mid', '==', mid)));
+    await apagarPartes(snap);
+    cacheMidia.delete(mid);
+  };
 
   return {
     tipo: 'firebase',
@@ -114,12 +161,17 @@ export function criarFirebase(sessao) {
       },
       atualizar: (id, patch) => fb.updateDoc(ref('mesa_cenas', id), limpar(patch)).catch(falhou('cena')),
       apagar: async (id) => {
-        // apaga os itens da cena junto (o Firestore não faz isso sozinho)
+        // apaga os itens da cena junto (o Firestore não faz isso sozinho), e a mídia enviada que era dela
         const itens = await fb.getDocs(col('mesa_cenas', id, 'itens'));
+        const todas = await fb.getDocs(col('mesa_cenas'));
+        const mids = new Set();
+        itens.forEach((d) => { const m = d.data().midia; if (m) mids.add(m); });
+        todas.forEach((d) => { if (d.id === id && d.data().mapaMidia) mids.add(d.data().mapaMidia); });
         const lote = fb.writeBatch(db);
         itens.forEach((d) => lote.delete(d.ref));
         lote.delete(ref('mesa_cenas', id));
         await lote.commit().catch(falhou('apagar cena'));
+        for (const m of mids) { try { await dadosMidiaApagar(m); } catch (e) { console.warn('Mesa: mídia não apagada', e); } }
       },
       ativar: async (id, estadoNovo) => {
         const todas = await fb.getDocs(col('mesa_cenas'));
@@ -142,6 +194,46 @@ export function criarFirebase(sessao) {
       },
       salvar: (cenaId, id, patch) => fb.updateDoc(ref('mesa_cenas', cenaId, 'itens', id), limpar({ ...patch, atualizado: agora() })).catch((e) => console.warn('Mesa: item não salvo', e)),
       apagar: (cenaId, id) => fb.deleteDoc(ref('mesa_cenas', cenaId, 'itens', id)).catch(falhou('apagar item')),
+      apagarLote: async (cenaId, ids) => {
+        for (let i = 0; i < ids.length; i += 400) {
+          const lote = fb.writeBatch(db);
+          ids.slice(i, i + 400).forEach((id) => lote.delete(ref('mesa_cenas', cenaId, 'itens', id)));
+          await lote.commit().catch(falhou('apagar itens'));
+        }
+      },
+      salvarLote: async (cenaId, lista) => {
+        for (let i = 0; i < lista.length; i += 400) {
+          const lote = fb.writeBatch(db);
+          lista.slice(i, i + 400).forEach(([id, patch]) => lote.update(ref('mesa_cenas', cenaId, 'itens', id), limpar({ ...patch, atualizado: agora() })));
+          await lote.commit().catch(falhou('salvar itens'));
+        }
+      },
+    },
+
+    midia: {
+      enviar: async (blob) => {
+        const b64 = await blobParaBase64(blob);
+        const n = Math.max(1, Math.ceil(b64.length / PARTE));
+        const mid = novoId();
+        for (let i = 0; i < n; i++) {
+          await fb.setDoc(ref('mesa_midia', `${mid}_${i}`), { mid, i, n, tipo: blob.type || 'application/octet-stream', dados: b64.slice(i * PARTE, (i + 1) * PARTE), criado: agora() }).catch(falhou('enviar mídia'));
+        }
+        cacheMidia.set(mid, Promise.resolve(URL.createObjectURL(blob))); // quem enviou já tem o arquivo
+        return mid;
+      },
+      obter: (mid) => {
+        if (!cacheMidia.has(mid)) cacheMidia.set(mid, carregarMidia(mid).catch((e) => { console.warn('Mesa: mídia', e); cacheMidia.delete(mid); return null; }));
+        return cacheMidia.get(mid);
+      },
+      apagar: (mid) => dadosMidiaApagar(mid),
+      // o mestre limpa o que ficou com mais de 24 h (nada de lixo acumulando no banco)
+      limparAntigas: async () => {
+        if (!mestre) return;
+        try {
+          const snap = await fb.getDocs(fb.query(col('mesa_midia'), fb.where('criado', '<', agora() - 24 * 3600 * 1000)));
+          await apagarPartes(snap);
+        } catch (e) { console.warn('Mesa: limpeza de mídia antiga', e); }
+      },
     },
 
     presenca: {

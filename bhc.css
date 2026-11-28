@@ -184,3 +184,25 @@ h1, h2, h3 { margin: 0; }
   .bhc-tabela .cab, .bhc-tabela .lin { grid-template-columns: 1fr 100px; }
   .bhc-tabela .cab span, .bhc-tabela .lin span { padding: 10px; }
 }
+
+/* ==========================================================================
+   PÁGINA INICIAL MINIMALISTA
+   ========================================================================== */
+.inicio-pg { min-height: 100vh; display: flex; flex-direction: column; }
+.ini-topo { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 16px 28px; }
+.ini-centro { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 0 24px 80px; }
+.ini-dado { width: 56px; height: 56px; margin-bottom: 10px; }
+.ini-ola { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.ini-centro h1 { font-family: var(--f-titulo); font-weight: 900; font-size: clamp(30px, 7vw, 56px); line-height: 1.12; letter-spacing: .04em; overflow-wrap: anywhere; max-width: 900px; }
+.ini-sessao { margin: 0; font-size: 15px; color: var(--muted); }
+.ini-sessao strong { color: #fff; margin-left: 6px; }
+.ini-botoes { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+.ini-grande { min-height: 54px; padding: 0 34px; font-size: 16px; min-width: 200px; }
+.ini-info { margin: 0; font-size: 13px; color: var(--muted); }
+.ini-info b { color: #fff; font-weight: 700; }
+.ini-info.vivo::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 8px; }
+@media (max-width: 720px) {
+  .ini-topo { padding: 12px 16px; }
+  .ini-botoes { width: 100%; flex-direction: column; }
+  .ini-grande { width: 100%; }
+}
