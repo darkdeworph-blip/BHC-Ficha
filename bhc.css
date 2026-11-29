@@ -206,3 +206,10 @@ h1, h2, h3 { margin: 0; }
   .ini-botoes { width: 100%; flex-direction: column; }
   .ini-grande { width: 100%; }
 }
+
+/* tela inicial: logo grande, título logo abaixo (igual à referência) */
+.ini-logo { display: block; height: clamp(150px, 30vh, 270px); width: auto; max-width: 70%; object-fit: contain; margin-bottom: -4px; }
+.ini-centro { gap: 10px; }
+.ini-centro h1 { font-size: clamp(28px, 5.4vw, 54px); margin: 0; }
+.ini-botoes { margin-top: 26px; }
+@media (max-width: 720px) { .ini-logo { height: clamp(130px, 24vh, 200px); } }
