@@ -223,3 +223,15 @@ body.mesa-pg { overflow: hidden; }
   .opcoes-nevoa input[type=range] { flex: 1; width: auto; }
   .opcoes-nevoa .bhc-btn { min-height: 38px; width: 100%; padding: 0 8px; font-size: 12px; }
 }
+
+.campo-link { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--borda, #333); background: #0b0b0b; color: #fff; font-size: 12px; margin: 6px 0 8px; }
+
+#dialogo .erro-txt, #dialogo p.erro-txt { color: var(--vermelho-vivo); font-weight: 600; }
+.pn-abas { overflow-x: auto; scrollbar-width: none; }
+.pn-abas::-webkit-scrollbar { display: none; }
+.pn-abas button { flex: 1 0 auto; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+.campo-link ~ .pn-botoes .bhc-btn { flex: 1 1 auto; white-space: normal; line-height: 1.15; }
+
+/* botões pequenos: quebram de linha em vez de estourar o painel; dentro de cartões não herdam o estilo da miniatura */
+.pn-botoes .bhc-btn.mini { flex: 1 1 auto; min-width: max-content; }
+.pn-item .bhc-btn.mini { width: auto; height: auto; min-height: 36px; background-size: auto; border-radius: 999px; flex: 1 1 auto; }

@@ -90,6 +90,8 @@ export function criarLocal() {
       apagar: async (mid) => { const u = memoria.get(mid); if (u) URL.revokeObjectURL(u); memoria.delete(mid); },
       limparAntigas: async () => {},
     },
+    convite: { ouvir: (cb) => { queueMicrotask(() => cb(null)); return () => {}; }, salvar: async () => {} },
+    membros: { ouvir: (cb) => { queueMicrotask(() => cb([])); return () => {}; }, remover: async () => {} },
     presenca: {
       ouvir: (cb) => { queueMicrotask(() => cb([{ id: 'local', nome: 'Você', sigla: 'VC', cor: '#CC7A00', mestre: true, visto: agora() }])); return () => {}; },
       bater: async () => {},
@@ -234,6 +236,16 @@ export function criarFirebase(sessao) {
           await apagarPartes(snap);
         } catch (e) { console.warn('Mesa: limpeza de mídia antiga', e); }
       },
+    },
+
+    // convite por link (sem bot): código vigente + lista de convidados (só o mestre mexe)
+    convite: {
+      ouvir: (cb) => fb.onSnapshot(ref('mesa_convite', 'atual'), (d) => cb(d.exists() ? d.data() : null), erroOuvir('ao convite')),
+      salvar: (patch) => fb.setDoc(ref('mesa_convite', 'atual'), limpar(patch), { merge: true }).catch(falhou('convite')),
+    },
+    membros: {
+      ouvir: (cb) => fb.onSnapshot(col('mesa_membros'), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), erroOuvir('aos convidados')),
+      remover: (id) => fb.deleteDoc(ref('mesa_membros', id)).catch(falhou('convidado')),
     },
 
     presenca: {

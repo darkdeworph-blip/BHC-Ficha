@@ -7,7 +7,7 @@
    - Sem o link da Artemis (/mesa) abre em modo de teste, só neste navegador.
    Os dados ficam em mesa-dados.js (Firestore ou localStorage).
    ========================================================================== */
-import { abrirSessao, firebaseConfigurado, servidorSalvo, esquecerMesa } from './bhc-firebase.js';
+import { abrirSessao, firebaseConfigurado, servidorSalvo, esquecerMesa, nomeConvidadoSalvo } from './bhc-firebase.js';
 import { criarLocal, criarFirebase, LIMITE_MIDIA } from './mesa-dados.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,6 +53,7 @@ const S = {
   estado: {}, cenas: [], cenaVistaId: null,
   itens: new Map(),
   itensDe: null, desligaItens: null,
+  convite: null, membros: [],
   presenca: [], fichas: [], desligaFichas: null, desligaFichasProprias: new Map(),
   fichasProprias: new Map(),
   sel: null, tool: 'sel', aba: 'cenas', ver: 'mestre',
@@ -80,7 +81,7 @@ const itensVisiveis = () => [...S.itens.values()].filter((i) => mestreVendo() ||
 // travado: o mestre prende o item no lugar (vale para ele também, até destravar)
 const podeMover = (i) => i && !i.travado && (S.mestre || (i.dono === S.uid && (i.tipo === 'boneco' || i.tipo === 'nota')));
 const podeApagar = (i) => i && (S.mestre || (i.dono === S.uid && (i.tipo === 'nota' || i.tipo === 'traco')));
-const podeVida = (i) => i && i.tipo === 'boneco' && (S.mestre || (i.dono === S.uid && i.ficha));
+const podeVida = (i) => i && i.tipo === 'boneco' && (S.mestre || i.dono === S.uid);
 const itemSel = () => (S.sel ? S.itens.get(S.sel) : null);
 function tamanhoPx(k) {
   const mult = TAMANHOS[k] || 1;
@@ -913,6 +914,8 @@ function renderPainel() {
   document.querySelectorAll('#segVer [data-ver]').forEach((b) => b.classList.toggle('on', b.dataset.ver === S.ver));
   document.querySelectorAll('[data-so-mestre]').forEach((b) => { b.hidden = !S.mestre; });
   document.querySelectorAll('[data-so-jogador]').forEach((b) => { b.hidden = S.mestre; });
+  const abaConvite = document.querySelector('#abas [data-aba=convite]');
+  if (abaConvite) abaConvite.hidden = !S.mestre || S.db.tipo === 'local';
   renderSelecionado();
   document.querySelectorAll('#abas [data-aba]').forEach((b) => b.classList.toggle('on', b.dataset.aba === S.aba));
   const c = $('conteudo');
@@ -921,6 +924,7 @@ function renderPainel() {
   else if (S.aba === 'notas') c.innerHTML = htmlNotas();
   else if (S.aba === 'midia') c.innerHTML = htmlMidia();
   else if (S.aba === 'fichas') c.innerHTML = htmlFichas();
+  else if (S.aba === 'convite') c.innerHTML = htmlConvite();
 }
 
 function htmlBarra(v) {
@@ -940,7 +944,7 @@ function renderSelecionado() {
   const travadoTxt = it.travado && !S.mestre ? '<div class="pn-ajuda">O mestre travou este item no lugar.</div>' : '';
   if (it.tipo === 'boneco') {
     const img = urlSegura(it.imagem);
-    const tipo = it.ficha ? 'Personagem de jogador' : 'NPC';
+    const tipo = it.ficha ? 'Personagem de jogador' : (it.kind === 'pc' ? 'Personagem de convidado' : 'NPC');
     let h = `<span class="pn-rot">Boneco selecionado</span>
       <div class="pn-linha"><span class="pn-av" style="background-color:${esc(it.cor || '#CC0000')};color:${textoSobre(it.cor)};${img ? 'background-image:' + cssUrl(img) : ''}">${img ? '' : esc(it.sigla || sigla(it.nome))}</span>
       <div class="t"><strong>${esc(it.nome)}</strong><span>${tipo}${it.oculto ? ' · oculto dos jogadores' : ''}${it.travado ? ' · travado' : ''}</span></div></div>
@@ -1443,6 +1447,76 @@ function dialogoAjuda() {
   `);
 }
 
+/* ---------- convite sem bot ---------- */
+function gerarCodigo() {
+  const b = new Uint8Array(12);
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  return [...b].map((x) => (x % 36).toString(36)).join('');
+}
+
+function linkConvite() {
+  if (!S.sessao || !S.convite || !S.convite.codigo) return '';
+  return `${location.origin}${location.pathname}?s=${encodeURIComponent(S.sessao.s)}&c=${encodeURIComponent(S.convite.codigo)}`;
+}
+
+function copiarLinkConvite() {
+  const link = linkConvite();
+  if (!link) return;
+  const campo = $('campoConvite');
+  const manual = () => { if (campo) { campo.focus(); campo.select(); } toast('Selecionei o link: use Copiar do seu aparelho.'); };
+  try {
+    navigator.clipboard.writeText(link).then(() => toast('Link copiado. Mande para quem vai jogar.'), manual);
+  } catch (e) { manual(); }
+}
+
+function htmlConvite() {
+  const c = S.convite;
+  const ativo = !!(c && c.ativo && c.codigo);
+  let h = '<div class="pn-ajuda">Convide quem não usa a Artemis: a pessoa abre o link, digita o nome e entra como jogador.</div>';
+  if (!c || !c.codigo) {
+    h += '<button class="pn-novo" type="button" data-acao="convite-ligar">Ligar convites e gerar link</button>';
+  } else {
+    h += `<span class="pn-rot">Link de convite${ativo ? '' : ' (desligado)'}</span>
+      <input type="text" readonly id="campoConvite" class="campo-link" value="${esc(ativo ? linkConvite() : 'Convites desligados')}" onfocus="this.select()">
+      <div class="pn-botoes">${ativo ? '<button class="bhc-btn mini verm" type="button" data-acao="convite-copiar">Copiar link</button>' : '<button class="bhc-btn mini verm" type="button" data-acao="convite-ligar">Ligar de novo</button>'}
+      <button class="bhc-btn mini" type="button" data-acao="convite-novo">Gerar link novo</button>
+      ${ativo ? '<button class="bhc-btn mini" type="button" data-acao="convite-desligar">Desligar</button>' : ''}</div>
+      <div class="pn-ajuda">"Gerar link novo" invalida o antigo para quem ainda não entrou. Quem já está na mesa continua.</div>`;
+  }
+  const lista = [...S.membros].sort((a, b) => (a.criado || 0) - (b.criado || 0));
+  h += `<span class="pn-rot" style="margin-top:14px">Convidados (${lista.length})</span>`;
+  if (!lista.length) h += '<div class="pn-vazio">Ninguém entrou por convite ainda.</div>';
+  const naMesa = new Set([...S.itens.values()].filter((i) => i.tipo === 'boneco').map((i) => i.dono));
+  const online = new Set(S.presenca.filter((p) => Date.now() - (p.visto || 0) < 90000).map((p) => p.id));
+  h += lista.map((m) => `<div class="pn-item" style="cursor:default;flex-direction:column;align-items:stretch;gap:8px"><div class="pn-linha"><span class="pn-av" style="background:${corDe(m.id)};color:${textoSobre(corDe(m.id))};width:36px;height:36px;font-size:12px">${esc(sigla(m.nome))}</span><div class="t"><strong>${esc(m.nome || 'Convidado')}</strong><span>${online.has(m.id) ? 'Na mesa agora' : 'Fora da mesa'}</span></div></div>
+    <div class="pn-botoes">${naMesa.has(m.id) ? `<button class="bhc-btn mini" type="button" data-acao="convidado-ver" data-id="${esc(m.id)}">Ver boneco</button>` : `<button class="bhc-btn mini verm" type="button" data-acao="convidado-por" data-id="${esc(m.id)}">Pôr boneco na mesa</button>`}<button class="bhc-btn mini perigo" type="button" data-acao="convidado-remover" data-id="${esc(m.id)}">Remover</button></div></div>`).join('');
+  return h;
+}
+
+function pedirNomeConvite(sessao) {
+  return new Promise((ok) => {
+    const nomeIni = nomeConvidadoSalvo() || (ler('bhcResumo_v1') || {}).nome || '';
+    dialogo(`
+      <h2>Você foi convidado para a mesa</h2>
+      <p>Escolha o nome que os outros vão ver.</p>
+      <label class="campo">Seu nome<input type="text" id="cvNome" maxlength="40" value="${esc(nomeIni)}" autocomplete="nickname"></label>
+      <p class="erro-txt" id="cvErro" hidden></p>
+      <div class="acoes"><button class="bhc-btn verm" type="button" id="cvOk">Entrar na mesa</button></div>
+    `, (d, fechar) => {
+      $('dialogoFundo').onmousedown = null; // não fecha clicando fora: sem nome não há mesa
+      const erro = (t) => { const e = d.querySelector('#cvErro'); e.hidden = !t; e.textContent = t || ''; };
+      const botao = d.querySelector('#cvOk');
+      const entrar = async () => {
+        botao.disabled = true; botao.textContent = 'Entrando...'; erro('');
+        try { const nova = await sessao.entrar(d.querySelector('#cvNome').value); fechar(); ok(nova); }
+        catch (e) { botao.disabled = false; botao.textContent = 'Entrar na mesa'; erro(e.message || 'Não consegui entrar.'); }
+      };
+      botao.addEventListener('click', entrar);
+      d.querySelector('#cvNome').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+    });
+  });
+}
+
 function apagarItem(it, cena) {
   const id = it.id;
   S.itens.delete(id); if (S.sel === id) S.sel = null;
@@ -1490,6 +1564,31 @@ async function aoClicarPainel(e) {
     } break;
     case 'token': if (it && it.tipo === 'boneco') dialogoToken(it); break;
     case 'midia-nova': dialogoMidia(); break;
+    case 'convite-ligar': case 'convite-novo': if (S.mestre && S.db.tipo !== 'local') {
+      await S.db.convite.salvar({ codigo: gerarCodigo(), ativo: true, criado: Date.now() });
+      toast(acao === 'convite-novo' ? 'Novo link criado. O link antigo não entra mais.' : 'Convites ligados.');
+    } break;
+    case 'convite-desligar': if (S.mestre) { await S.db.convite.salvar({ ativo: false }); toast('Convites desligados. Quem já entrou continua na mesa.'); } break;
+    case 'convite-copiar': copiarLinkConvite(); break;
+    case 'convidado-por': {
+      const m = S.membros.find((x) => x.id === alvo.dataset.id);
+      if (m && S.mestre) {
+        const cor = corDe(m.id);
+        const id = await colocarBoneco({ nome: m.nome || 'Convidado', sigla: sigla(m.nome), cor, corTexto: textoSobre(cor), tamanho: tamanhoPx('M'), tam: 'M', imagem: '', vida: { atual: 10, max: 10 }, ficha: '', dono: m.id, kind: 'pc' });
+        if (id) { selecionar(id); toast(`Boneco de ${m.nome || 'convidado'} na mesa. A pessoa troca a imagem em Meu token.`); }
+      }
+      break;
+    }
+    case 'convidado-ver': {
+      const b = [...S.itens.values()].find((i) => i.tipo === 'boneco' && i.dono === alvo.dataset.id);
+      if (b) { selecionar(b.id); centralizarEm(Number(b.x) || 0, Number(b.y) || 0); }
+      break;
+    }
+    case 'convidado-remover': {
+      const m = S.membros.find((x) => x.id === alvo.dataset.id);
+      if (m && S.mestre) dialogoConfirmar(`Remover ${m.nome || 'convidado'}?`, 'A pessoa perde o acesso à mesa. O boneco dela continua na mesa até você tirar. Para ela voltar, ela precisa abrir um link de convite vigente.', 'Remover', () => S.db.membros.remover(m.id));
+      break;
+    }
     case 'travar-jogadores': case 'destravar-jogadores': if (cena && S.mestre) {
       const alvoTravar = acao === 'travar-jogadores';
       const lista = [...S.itens.values()].filter((i) => i.tipo === 'boneco' && (i.kind === 'pc' || i.ficha));
@@ -1584,6 +1683,8 @@ function ligarBanco() {
   });
   S.db.presenca.ouvir((l) => { S.presenca = l; agendar('cabeca'); });
   if (S.mestre) {
+    S.db.convite.ouvir((c) => { S.convite = c; agendar('painel'); });
+    S.db.membros.ouvir((l) => { S.membros = l; agendar('painel'); });
     S.desligaFichas = S.db.fichas.ouvirTodas((l) => { S.fichas = l; espelharVida(); agendar('painel'); });
   }
 }
@@ -1600,6 +1701,7 @@ async function iniciar() {
   // 1) escolhe o banco: Firebase (link da Artemis) ou modo de teste
   let sessao = null;
   try { sessao = await abrirSessao(); } catch (e) { console.error(e); sessao = { erro: 'Não consegui conectar à Artemis. Recarregue a página.' }; }
+  if (sessao && sessao.convite) sessao = await pedirNomeConvite(sessao);
 
   if (sessao && sessao.erro) {
     S.db = criarLocal(); S.mesaOk = false; S.mestre = false;
@@ -1629,7 +1731,9 @@ async function iniciar() {
   if (location.hash === '#fichas' && S.mestre) { S.aba = 'fichas'; abrirPainel(true); renderPainel(); }
   $('gavetaFim').textContent = S.db.tipo === 'local'
     ? 'Modo de teste: tudo fica só neste navegador. Para jogar com o grupo, abra o link do comando /mesa no Discord.'
-    : 'Conectado à Artemis. As mudanças aparecem para todo mundo na hora.';
+    : S.sessao && S.sessao.convidado
+      ? 'Você entrou pelo convite do mestre. Se o mestre pôr um boneco para você, use Meu token na barra para escolher a imagem dele.'
+      : 'Conectado à Artemis. As mudanças aparecem para todo mundo na hora.';
 }
 
 function registrarEntrada() {
