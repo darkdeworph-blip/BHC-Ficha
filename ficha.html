@@ -229,6 +229,22 @@
             <p class="roll-empty">Selecione um Atributo e uma Perícia e clique no dado.</p>
           </div>
         </div>
+
+        <!-- Ajuste da rolagem: dados extras (+/-) e escolha manual de Atributo/Habilidade -->
+        <div class="roll-adjust no-print" id="rollAdjust">
+          <div class="ra-line">
+            <span class="ra-label" id="raLabel">Dados extras</span>
+            <button type="button" id="raMenos" aria-label="Tirar um dado">&minus;</button>
+            <output id="raValor" aria-live="polite">0</output>
+            <button type="button" id="raMais" aria-label="Somar um dado">+</button>
+            <button type="button" id="raManual" class="ra-toggle" aria-expanded="false">Escolher à mão</button>
+          </div>
+          <div class="ra-manual" id="raManualBox" hidden>
+            <select id="raAttr" data-role="attribute" aria-label="Atributo"></select>
+            <select id="raSkill" data-role="skill" aria-label="Habilidade"></select>
+            <button type="button" id="raLimpar" class="ra-toggle">Limpar</button>
+          </div>
+        </div>
       </div>
 
       <div class="col-right">

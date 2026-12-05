@@ -1083,3 +1083,27 @@ input[type="text"].cfg-input:hover, input[type="text"].cfg-input:focus { backgro
 }
 .btn-iniciativa:hover { background: #cc0000; color: #fff; }
 @media print { .btn-iniciativa, .toolbar-seg, .toolbar-back { display: none !important; } }
+
+
+/* ---- Ajuste da rolagem e rolagem por arma (não saem no PDF: .no-print) ---- */
+.roll-adjust { width: 70.8mm; margin: 2mm auto 0; font-family: var(--f-sans); font-size: 2.9mm; display: flex; flex-direction: column; gap: 1.2mm; }
+.ra-line { display: flex; align-items: center; justify-content: center; gap: 1.4mm; }
+.ra-label { opacity: .75; margin-right: 1mm; }
+.ra-line button, .ra-manual button, .weapon-roll-btn, .roll-dano-btn {
+  font: inherit; color: var(--c-text); background: transparent; border: .3mm solid var(--c-text);
+  border-radius: 1.4mm; cursor: pointer; padding: .3mm 1.8mm; line-height: 1.4;
+}
+.ra-line #raMenos, .ra-line #raMais { width: 5.5mm; padding: 0; font-weight: 700; }
+.ra-line output { min-width: 6mm; text-align: center; font-weight: 700; }
+.ra-toggle.on { background: var(--c-text); color: var(--c-bg); }
+.ra-line button:hover, .ra-manual button:hover, .weapon-roll-btn:hover, .roll-dano-btn:hover { opacity: .75; }
+.ra-manual { display: flex; flex-wrap: wrap; gap: 1.2mm; justify-content: center; }
+.ra-manual select, .weapon-roll select {
+  font: inherit; font-size: 2.8mm; color: var(--c-text); background: var(--c-bg);
+  border: .3mm solid var(--c-text); border-radius: 1.2mm; padding: .2mm .6mm; max-width: 34mm; flex: 1 1 0; min-width: 0;
+}
+.weapon-roll { display: flex; align-items: center; gap: 1mm; margin-top: 1mm; font-family: var(--f-sans); font-size: 2.8mm; }
+.weapon-roll select { max-width: 24mm; flex: 1 1 0; min-width: 0; }
+.weapon-roll-btn { font-weight: 700; flex: none; }
+.roll-dano-btn { display: block; width: 100%; margin-top: 1.5mm; font-weight: 700; padding: .8mm 2mm; }
+@media print { .roll-adjust, .weapon-roll, .roll-dano-btn { display: none !important; } }

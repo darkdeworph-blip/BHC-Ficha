@@ -301,6 +301,26 @@ function buildWeaponBlock(index) {
     block.appendChild(extra);
   }
 
+  // Rolar com esta arma: escolhe o Atributo e a Habilidade do acerto; o dado do dano vem do campo "Dano" (ex.: 1d8).
+  const roll = document.createElement('div');
+  roll.className = 'weapon-roll no-print';
+  const selA = document.createElement('select');
+  selA.dataset.key = `arma-${index}-atributo`;
+  selA.dataset.role = 'attribute';
+  selA.setAttribute('aria-label', 'Atributo do acerto');
+  const selH = document.createElement('select');
+  selH.dataset.key = `arma-${index}-habilidade`;
+  selH.dataset.role = 'skill';
+  selH.setAttribute('aria-label', 'Habilidade do acerto');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'weapon-roll-btn';
+  btn.dataset.arma = String(index);
+  btn.textContent = 'Atacar';
+  btn.title = 'Rola o acerto com o Atributo e a Habilidade escolhidos; depois você rola o dano';
+  roll.append(selA, selH, btn);
+  block.appendChild(roll);
+
   return block;
 }
 
@@ -329,6 +349,7 @@ function buildWeaponsAndArmor() {
   });
 
   grid.appendChild(armorBlock);
+  preencherSelectsDeTracos();
 }
 
 function buildDescription() {
@@ -353,7 +374,7 @@ function updateBarFill(group) {
 
 /** Aplica os valores padrão do modelo original (antes de carregar dados salvos). */
 function setDefaults() {
-  const barDefaults = { vida: ['0', '30'], sanidade: ['0', '30'], forca: ['0', '10'] };
+  const barDefaults = { vida: ['0', '15'], sanidade: ['0', '30'], forca: ['0', '10'] };
   Object.entries(barDefaults).forEach(([bar, [cur, max]]) => {
     const group = document.querySelector(`.bar-group[data-bar="${bar}"]`);
     group.querySelector('.bar-current').textContent = cur;
@@ -497,7 +518,7 @@ function scheduleSave() {
 /** Delegação: qualquer digitação em input/contenteditable agenda um salvamento. */
 function wireDelegatedInput() {
   document.addEventListener('input', (e) => {
-    if (e.target.matches('input[type="text"], textarea[data-key], [contenteditable="true"]')) {
+    if (e.target.matches('input[type="text"], textarea[data-key], [contenteditable="true"], select[data-key]')) {
       scheduleSave();
     }
   });
@@ -517,6 +538,9 @@ function collectState() {
     state.fields[el.dataset.key] = el.textContent;
   });
   document.querySelectorAll('textarea[data-key]').forEach((el) => {
+    state.fields[el.dataset.key] = el.value;
+  });
+  document.querySelectorAll('select[data-key]').forEach((el) => {
     state.fields[el.dataset.key] = el.value;
   });
   document.querySelectorAll('.dots[data-key]').forEach((el) => {
@@ -553,11 +577,13 @@ function gravarResumo() {
     };
     const nome = document.querySelector('input[data-key="nome-personagem"]');
     const foto = document.getElementById('portraitImg-main');
+    const corpoImg = document.getElementById('portraitImg-full');
     const resumo = {
       nome: nome ? nome.value.trim() : '',
       vida: barra('vida'), sanidade: barra('sanidade'), forca: barra('forca'),
       saude: estado('saude'), sanidadeEstado: estado('sanidade'),
       retrato: foto && foto.getAttribute('src') && foto.getAttribute('src').length < 200000 ? foto.getAttribute('src') : null,
+      retrato_corpo: corpoImg && corpoImg.getAttribute('src') && corpoImg.getAttribute('src').length < 400000 ? corpoImg.getAttribute('src') : null,
       em: Date.now(),
     };
     localStorage.setItem('bhcResumo_v1', JSON.stringify(resumo));
@@ -625,6 +651,12 @@ function applyState(state) {
     if (input) { input.value = value; return; }
     const area = document.querySelector(`textarea${keySelector(key)}`);
     if (area) { area.value = value; return; }
+    const sel = document.querySelector(`select${keySelector(key)}`);
+    if (sel) {
+      if (value && ![...sel.options].some((o) => o.value === value)) sel.add(new Option(value, value));
+      sel.value = value;
+      return;
+    }
     const editable = document.querySelector(`[contenteditable="true"]${keySelector(key)}`);
     if (editable) editable.textContent = value;
   });
@@ -761,6 +793,7 @@ function wireRollSystem() {
 function setRollMode(mode) {
   rollMode = mode === 'classico' ? 'classico' : 'narrativo';
   renderRollEmpty();
+  mostrarAjuste();
 }
 
 function renderRollEmpty() {
@@ -939,25 +972,224 @@ function registrarLog(info) {
   } catch (err) { /* o log é opcional */ }
 }
 
+/* --------------------------------------------------------------------------
+   AJUSTE MANUAL DA ROLAGEM
+   - Dados extras (+) ou tirados (−) da reserva (Narrativo) ou bônus/penalidade no total (Clássico).
+     Volta a zero depois de cada rolagem.
+   - Escolha à mão do Atributo e da Habilidade, sem precisar marcar na ficha.
+   -------------------------------------------------------------------------- */
+let rollAdjust = 0;
+const NENHUM = '__nenhum';
+const manual = { attr: '', skill: '' }; // '' = o que está marcado na ficha
+
+function nomesDeTracos(role) {
+  return [...document.querySelectorAll(`.trait-row[data-role="${role}"] .trait-label`)]
+    .map((l) => l.textContent.trim()).filter(Boolean);
+}
+
+/** Procura um Atributo/Habilidade pelo nome e lê os pontos. */
+function tracoPorNome(role, nome) {
+  const row = [...document.querySelectorAll(`.trait-row[data-role="${role}"]`)]
+    .find((r) => r.querySelector('.trait-label').textContent.trim() === nome);
+  if (!row) return null;
+  return { label: nome, value: parseInt(row.querySelector('.dots').dataset.value, 10) || 0 };
+}
+
+/** Enche os seletores (das armas e do ajuste manual) com os nomes que estão na ficha agora. */
+function preencherSelectsDeTracos() {
+  document.querySelectorAll('select[data-role]').forEach((sel) => {
+    const role = sel.dataset.role;
+    const atual = sel.value;
+    const rotulo = role === 'attribute' ? 'Atributo' : 'Habilidade';
+    const extra = sel.dataset.manual ? `<option value="">${rotulo} (ficha)</option><option value="${NENHUM}">${rotulo}: nenhum</option>` : `<option value="">${rotulo}...</option>`;
+    sel.innerHTML = extra + nomesDeTracos(role).map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+    if (atual && ![...sel.options].some((o) => o.value === atual)) sel.add(new Option(atual, atual));
+    sel.value = atual;
+  });
+}
+
+function resolverTraco(role, escolha) {
+  if (escolha === NENHUM) return { label: '', value: 0 };
+  if (escolha) return tracoPorNome(role, escolha);
+  return getSelectedTrait(role);
+}
+
+function mostrarAjuste() {
+  const v = document.getElementById('raValor');
+  if (v) v.textContent = rollAdjust > 0 ? `+${rollAdjust}` : String(rollAdjust);
+  const lab = document.getElementById('raLabel');
+  if (lab) lab.textContent = rollMode === 'classico' ? 'Bônus no total' : 'Dados extras';
+  const box = document.getElementById('raManualBox');
+  const alt = document.getElementById('raManual');
+  const manualAtivo = !!(manual.attr || manual.skill);
+  if (alt) alt.classList.toggle('on', manualAtivo || (box && !box.hidden));
+}
+
+function ajustarRolagem(delta) {
+  rollAdjust = Math.max(-10, Math.min(10, rollAdjust + delta));
+  mostrarAjuste();
+}
+
+function wireAjusteManual() {
+  const menos = document.getElementById('raMenos');
+  if (!menos) return;
+  menos.addEventListener('click', () => ajustarRolagem(-1));
+  document.getElementById('raMais').addEventListener('click', () => ajustarRolagem(1));
+  const box = document.getElementById('raManualBox');
+  document.getElementById('raManual').addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    if (!box.hidden) preencherSelectsDeTracos();
+    document.getElementById('raManual').setAttribute('aria-expanded', String(!box.hidden));
+    mostrarAjuste();
+  });
+  const sa = document.getElementById('raAttr');
+  const sh = document.getElementById('raSkill');
+  [sa, sh].forEach((s) => { s.dataset.manual = '1'; });
+  preencherSelectsDeTracos();
+  sa.addEventListener('change', () => { manual.attr = sa.value; mostrarAjuste(); });
+  sh.addEventListener('change', () => { manual.skill = sh.value; mostrarAjuste(); });
+  // os nomes podem mudar na ficha (duplo clique no nome): atualiza ao abrir qualquer seletor
+  document.addEventListener('focusin', (e) => { if (e.target.matches('select[data-role]')) preencherSelectsDeTracos(); });
+  document.getElementById('raLimpar').addEventListener('click', () => {
+    manual.attr = ''; manual.skill = ''; rollAdjust = 0;
+    sa.value = ''; sh.value = '';
+    mostrarAjuste();
+  });
+  document.getElementById('weaponsGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('.weapon-roll-btn');
+    if (b) rolarArma(parseInt(b.dataset.arma, 10));
+  });
+  mostrarAjuste();
+}
+
+/** Texto do ajuste que vai junto do nome na linha do Discord/histórico (o formato do log não muda). */
+function sufixoAjuste(ajuste) {
+  if (!ajuste) return '';
+  return rollMode === 'classico'
+    ? ` (ajuste ${ajuste > 0 ? '+' : ''}${ajuste})`
+    : ` (${ajuste > 0 ? '+' : ''}${ajuste} ${Math.abs(ajuste) === 1 ? 'dado' : 'dados'})`;
+}
+
 function performRoll() {
   if (diceRolling) return; // ignora cliques enquanto o dado está girando
 
-  const attr = getSelectedTrait('attribute');
-  const skill = getSelectedTrait('skill');
+  let attr = resolverTraco('attribute', manual.attr);
+  let skill = resolverTraco('skill', manual.skill);
   const box = document.getElementById('rollResult');
 
+  // só dados soltos (ex.: "rola 3 dados"): sem Atributo nem Habilidade, mas com ajuste positivo
+  if (!attr && !skill && rollAdjust > 0 && !manual.attr && !manual.skill) {
+    attr = { label: '', value: 0 };
+    skill = { label: '', value: 0 };
+  }
   if (!attr || !skill) {
-    box.innerHTML = '<p class="roll-empty">Selecione um Atributo e uma Perícia e clique no dado.</p>';
+    box.innerHTML = '<p class="roll-empty">Selecione um Atributo e uma Perícia e clique no dado.' +
+      '<span class="roll-empty-sub">Ou escolha à mão em "Escolher à mão".</span></p>';
     return;
   }
 
-  const penalty = getHealthPenalty();
+  executarRolagem({ attr, skill, ajuste: rollAdjust });
+}
 
+/** Faz a rolagem (acerto de arma ou teste comum) no modo atual e zera o ajuste. */
+function executarRolagem(ctx) {
+  const penalty = getHealthPenalty();
+  const ajuste = ctx.ajuste || 0;
+  rollAdjust = 0;
+  mostrarAjuste();
   if (rollMode === 'narrativo') {
-    renderNarrativo(attr, skill, penalty);
+    renderNarrativo(ctx.attr, ctx.skill, penalty, ajuste, ctx.arma);
   } else {
-    renderClassico(attr, skill, penalty);
+    renderClassico(ctx.attr, ctx.skill, penalty, ajuste, ctx.arma);
   }
+}
+
+/* --------------------------------------------------------------------------
+   ARMAS: o acerto é uma rolagem normal (Atributo + Habilidade escolhidos na arma);
+   o dano é o dado escrito no campo "Dano" (1d8, 2d6+1...), rolado em seguida.
+   -------------------------------------------------------------------------- */
+function valorDoCampo(chave) {
+  const el = document.querySelector(`input${keySelector(chave)}, select${keySelector(chave)}`);
+  return el ? el.value.trim() : '';
+}
+
+function lerDano(texto) {
+  const t = String(texto || '').replace(/,/g, '.').trim();
+  const m = t.match(/^(\d*)\s*d\s*(\d+)\s*(?:([+-])\s*(\d+))?/i);
+  if (m) {
+    const qtd = Math.max(1, Math.min(20, parseInt(m[1] || '1', 10)));
+    const lados = Math.max(2, Math.min(100, parseInt(m[2], 10)));
+    const bonus = m[3] ? (m[3] === '-' ? -1 : 1) * parseInt(m[4], 10) : 0;
+    return { qtd, lados, bonus, texto: `${qtd}d${lados}${bonus ? (bonus > 0 ? '+' : '') + bonus : ''}` };
+  }
+  const fixo = t.match(/^(\d+)$/);
+  if (fixo) return { qtd: 0, lados: 0, bonus: parseInt(fixo[1], 10), texto: fixo[1] };
+  return null;
+}
+
+function rolarArma(i) {
+  if (diceRolling) return;
+  const nome = valorDoCampo(`arma-${i}-arma`) || `Arma ${i + 1}`;
+  const nomeA = valorDoCampo(`arma-${i}-atributo`);
+  const nomeH = valorDoCampo(`arma-${i}-habilidade`);
+  const attr = nomeA ? tracoPorNome('attribute', nomeA) : null;
+  const skill = nomeH ? tracoPorNome('skill', nomeH) : null;
+  const box = document.getElementById('rollResult');
+  if (!attr || !skill) {
+    box.innerHTML = '<p class="roll-empty">Escolha o Atributo e a Habilidade do acerto nesta arma.' +
+      '<span class="roll-empty-sub">Ex.: Destreza + Armas de fogo.</span></p>';
+    return;
+  }
+  executarRolagem({ attr, skill, ajuste: rollAdjust, arma: { indice: i, nome, dano: lerDano(valorDoCampo(`arma-${i}-dano`)) } });
+}
+
+/** Botão "Rolar dano" que aparece embaixo do resultado do acerto. */
+function anexarBotaoDano(box, arma) {
+  if (!arma) return;
+  const dano = arma.dano;
+  const rotulo = dano ? `Rolar dano (${dano.texto})` : 'Rolar dano';
+  box.insertAdjacentHTML('beforeend', `<button type="button" class="roll-dano-btn no-print">${rotulo}</button>`);
+  box.querySelector('.roll-dano-btn').addEventListener('click', () => rolarDano(arma));
+  box.scrollTop = box.scrollHeight;
+}
+
+async function rolarDano(arma) {
+  if (diceRolling) return;
+  const box = document.getElementById('rollResult');
+  const dano = arma.dano;
+  if (!dano) {
+    box.innerHTML = '<p class="roll-empty">Escreva o dano da arma no campo "Dano".<span class="roll-empty-sub">Ex.: 1d8, 2d6+1 ou 5.</span></p>';
+    return;
+  }
+  const rolls = Array.from({ length: dano.qtd }, () => rollDie(dano.lados));
+  const total = Math.max(0, rolls.reduce((a, v) => a + v, 0) + dano.bonus);
+  const chip = (v, pop) => `<span class="roll-die${pop ? ' pop' : ''}">${v}</span>`;
+  const topo = `
+    <div class="roll-line"><span>Dano</span><strong>${arma.nome.replace(/</g, '&lt;')}</strong></div>
+    <div class="roll-line"><span>Dado</span><strong>${dano.texto}</strong></div>`;
+  const fim = (dados) => `${topo}<div class="roll-dice-values">${dados}</div><div class="roll-final">Dano: ${total}</div>`;
+
+  // vai para o Discord/histórico só quando é um dado (o formato do log guarda um dado por rolagem)
+  const registrar = () => {
+    if (dano.qtd === 1 && DADOS_CLASSICO.includes(dano.lados)) {
+      registrarLog({
+        modo: 'classico', lados: dano.lados,
+        atributo: { label: 'Dano', value: Math.max(0, dano.bonus) },
+        habilidade: { label: arma.nome, value: 0 },
+        penalidade: Math.min(0, dano.bonus), dados: rolls,
+      });
+    }
+  };
+
+  if (!dano.qtd) { box.innerHTML = `${topo}<div class="roll-final">Dano: ${total}</div>`; return; }
+  if (!animarDado) { box.innerHTML = fim(rolls.map((v) => chip(v, false)).join('')); registrar(); return; }
+
+  box.innerHTML = `${topo}<div class="roll-dice-values"></div>`;
+  const linha = box.querySelector('.roll-dice-values');
+  const parou = await animateDice(rolls, () => '', (v) => { linha.insertAdjacentHTML('beforeend', chip(v, true)); });
+  box.innerHTML = fim(rolls.map((v) => chip(v, false)).join(''));
+  registrar();
+  return parou;
 }
 
 function dieChipHtml(v, pop) {
@@ -970,25 +1202,34 @@ function dieColorClass(v) {
   return successesForDie(v) > 0 ? 'is-success' : '';
 }
 
-async function renderNarrativo(attr, skill, penalty) {
+async function renderNarrativo(attr, skill, penalty, ajuste = 0, arma = null) {
   const initialPool = attr.value + skill.value;
-  const finalPool = Math.max(1, initialPool + penalty);
+  const finalPool = Math.max(1, initialPool + ajuste + penalty);
   const rolls = Array.from({ length: finalPool }, rollD12);
   const successes = rolls.reduce((sum, v) => sum + successesForDie(v), 0);
 
+  const linhaTraco = (rot, t) => (t.label ? `<div class="roll-line"><span>${rot}</span><strong>${t.label} ${t.value}</strong></div>` : '');
   const box = document.getElementById('rollResult');
   box.innerHTML = `
     <div class="roll-line"><span>Modo</span><strong>Narrativo</strong></div>
-    <div class="roll-line"><span>Atributo</span><strong>${attr.label} ${attr.value}</strong></div>
-    <div class="roll-line"><span>Perícia</span><strong>${skill.label} ${skill.value}</strong></div>
+    ${arma ? `<div class="roll-line"><span>Ataque</span><strong>${arma.nome.replace(/</g, '&lt;')}</strong></div>` : ''}
+    ${linhaTraco('Atributo', attr)}
+    ${linhaTraco('Perícia', skill)}
     <div class="roll-line"><span>Reserva inicial</span><strong>${initialPool}d12</strong></div>
+    ${ajuste ? `<div class="roll-line"><span>Ajuste manual</span><strong>${ajuste > 0 ? '+' : ''}${ajuste}</strong></div>` : ''}
     <div class="roll-line"><span>Penalidades</span><strong>${penalty}</strong></div>
     <div class="roll-line"><span>Reserva final</span><strong>${finalPool}d12</strong></div>
     <div class="roll-dice-values"></div>
   `;
   const diceRow = box.querySelector('.roll-dice-values');
-  const showTotal = () => box.insertAdjacentHTML('beforeend', scoreHtml(successes));
-  const registrar = () => registrarLog({ modo: 'narrativo', atributo: attr, habilidade: skill, penalidade: penalty, dados: rolls });
+  const showTotal = () => { box.insertAdjacentHTML('beforeend', scoreHtml(successes)); anexarBotaoDano(box, arma); };
+  const registrar = () => registrarLog({
+    modo: 'narrativo',
+    atributo: attr,
+    habilidade: { label: (arma ? arma.nome + ' · ' : '') + (skill.label || 'Dados') + sufixoAjuste(ajuste), value: skill.value },
+    penalidade: penalty,
+    dados: rolls,
+  });
 
   if (!animarDado) {
     diceRow.innerHTML = rolls.map((v) => dieChipHtml(v, false)).join('');
@@ -1004,28 +1245,40 @@ async function renderNarrativo(attr, skill, penalty) {
     diceRow.innerHTML = rolls.map((v) => dieChipHtml(v, false)).join('');
   }
   if (fim) showTotal();
+  else anexarBotaoDano(box, arma);
   registrar(); // a rolagem aconteceu mesmo se a animação foi interrompida
 }
 
-async function renderClassico(attr, skill, penalty) {
+async function renderClassico(attr, skill, penalty, ajuste = 0, arma = null) {
   const lados = dadoClassico;
   const natural = rollDie(lados);
   const subtotal = natural + attr.value + skill.value;
-  const final = subtotal + penalty;
+  const final = subtotal + ajuste + penalty;
 
+  const linhaTraco = (rot, t) => (t.label ? `<div class="roll-line"><span>${rot}</span><strong>${t.label} ${t.value}</strong></div>` : '');
   const html = `
     <div class="roll-line"><span>Modo</span><strong>Clássico</strong></div>
+    ${arma ? `<div class="roll-line"><span>Ataque</span><strong>${arma.nome.replace(/</g, '&lt;')}</strong></div>` : ''}
     <div class="roll-line"><span>d${lados} natural</span><strong>${natural}</strong></div>
-    <div class="roll-line"><span>Atributo</span><strong>${attr.label} ${attr.value}</strong></div>
-    <div class="roll-line"><span>Perícia</span><strong>${skill.label} ${skill.value}</strong></div>
+    ${linhaTraco('Atributo', attr)}
+    ${linhaTraco('Perícia', skill)}
+    ${ajuste ? `<div class="roll-line"><span>Ajuste manual</span><strong>${ajuste > 0 ? '+' : ''}${ajuste}</strong></div>` : ''}
     <div class="roll-line"><span>Penalidades</span><strong>${penalty}</strong></div>
     <div class="roll-final">Resultado final: ${final}</div>
   `;
   const box = document.getElementById('rollResult');
-  const registrar = () => registrarLog({ modo: 'classico', lados, atributo: attr, habilidade: skill, penalidade: penalty, dados: [natural] });
+  // o log do bot soma Atributo + Habilidade + penalidade; o ajuste entra nessa conta para o total sair certo
+  const registrar = () => registrarLog({
+    modo: 'classico', lados,
+    atributo: attr,
+    habilidade: { label: (arma ? arma.nome + ' · ' : '') + (skill.label || 'Total') + sufixoAjuste(ajuste), value: skill.value + Math.max(0, ajuste) },
+    penalidade: penalty + Math.min(0, ajuste),
+    dados: [natural],
+  });
+  const mostrar = () => { box.innerHTML = html; anexarBotaoDano(box, arma); };
 
   if (!animarDado) {
-    box.innerHTML = html;
+    mostrar();
     registrar();
     return;
   }
@@ -1033,9 +1286,9 @@ async function renderClassico(attr, skill, penalty) {
   // Uma parada só, com o dado natural (número neutro no Clássico).
   box.innerHTML = '<p class="roll-empty">Rolando...</p>';
   const fim = await animateDice([natural], () => '', () => {
-    box.innerHTML = html;
+    mostrar();
   });
-  if (fim === 'pulado') box.innerHTML = html;
+  if (fim === 'pulado') mostrar();
   registrar();
 }
 
@@ -1369,6 +1622,7 @@ document.addEventListener('DOMContentLoaded', () => {
   wireToolbar();
   wireDelegatedInput();
   wireRollSystem();
+  wireAjusteManual();
   wireIniciativa();
   wireNotes();
   wireSettings();
