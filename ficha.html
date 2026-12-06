@@ -117,6 +117,16 @@
       <span>Incluir as anotações no PDF</span>
     </label>
   </section>
+  <section class="cfg-group">
+    <h3>Imagem do corpo</h3>
+    <p class="cfg-hint" style="margin-top:0">Fica só no site: a mesa usa para &ldquo;Pôr sem borda&rdquo; e &ldquo;Usar o corpo da ficha&rdquo;. Não sai no PDF.</p>
+    <button class="cfg-corpo" id="portraitBtn-full" type="button" aria-label="Enviar imagem do corpo" data-portrait="full">
+      <img class="portrait-img" id="portraitImg-full" alt="">
+      <span class="cfg-corpo-txt">Enviar imagem</span>
+    </button>
+    <input class="portrait-input" id="portraitInput-full" type="file" accept="image/*" hidden>
+    <div class="cfg-row"><button type="button" class="cfg-btn" id="corpoRemover">Remover</button></div>
+  </section>
 </aside>
 
 <div class="sheet-wrapper">
@@ -230,19 +240,14 @@
           </div>
         </div>
 
-        <!-- Ajuste da rolagem: dados extras (+/-) e escolha manual de Atributo/Habilidade -->
+        <!-- Ajuste da rolagem: dados extras (+/-) com botão Fixar -->
         <div class="roll-adjust no-print" id="rollAdjust">
           <div class="ra-line">
             <span class="ra-label" id="raLabel">Dados extras</span>
             <button type="button" id="raMenos" aria-label="Tirar um dado">&minus;</button>
             <output id="raValor" aria-live="polite">0</output>
             <button type="button" id="raMais" aria-label="Somar um dado">+</button>
-            <button type="button" id="raManual" class="ra-toggle" aria-expanded="false">Escolher à mão</button>
-          </div>
-          <div class="ra-manual" id="raManualBox" hidden>
-            <select id="raAttr" data-role="attribute" aria-label="Atributo"></select>
-            <select id="raSkill" data-role="skill" aria-label="Habilidade"></select>
-            <button type="button" id="raLimpar" class="ra-toggle">Limpar</button>
+            <button type="button" id="raFixar" class="ra-toggle" aria-pressed="false" title="Fixar: o ajuste não zera depois da rolagem">Fixar</button>
           </div>
         </div>
       </div>
@@ -273,71 +278,44 @@
   </section>
 
   <!-- ======================= PÁGINA 2 ======================= -->
+  <!-- Faixas na largura toda (como a página 2 do Mage), uma abaixo da outra. -->
   <section class="page" id="page2" aria-label="Ficha - Página 2">
 
-    <div class="p2-col-left">
-      <h3 class="subsection-title">Outras caracteristicas</h3>
-      <div class="blank-rows" id="outrasRows" data-rows="7"></div>
-
-      <h3 class="subsection-title">Antecedentes</h3>
-      <div class="blank-rows" id="antecedentesRows" data-rows="6"></div>
-
-      <h2 class="section-title-serif">Inventario</h2>
-      <table class="inventory-table" id="inventoryTable">
-        <thead>
-          <tr>
-            <th class="col-item">Item</th>
-            <th class="col-categoria">Categoria</th>
-            <th class="col-qtd">Qtd</th>
-            <th class="col-tamanho">Tamanho</th>
-            <th class="col-obs">Obs</th>
-          </tr>
-        </thead>
-        <tbody id="inventoryBody"></tbody>
-      </table>
-    </div>
-
-    <div class="p2-col-right">
-      <h2 class="section-title">Qualidades &amp; Defeitos</h2>
-
+    <h2 class="p2-titulo">Qualidades &amp; Defeitos</h2>
+    <div class="qd-pair">
       <div class="qd-table">
         <div class="qd-headers">
           <span class="qd-h-nome">Qualidades</span>
           <span class="qd-h-tipo">Tipo</span>
           <span class="qd-h-custo">Custo</span>
         </div>
-        <div class="qd-rows" id="qualidadesRows" data-rows="4"></div>
+        <div class="qd-rows" id="qualidadesRows"></div>
       </div>
-
       <div class="qd-table">
         <div class="qd-headers">
           <span class="qd-h-nome">Defeitos</span>
           <span class="qd-h-tipo">Tipo</span>
           <span class="qd-h-custo">Custo</span>
         </div>
-        <div class="qd-rows" id="defeitosRows" data-rows="4"></div>
+        <div class="qd-rows" id="defeitosRows"></div>
       </div>
-
-      <h3 class="subsection-title-serif">Armamento</h3>
-      <!-- Grade 2×2: 3 blocos de arma + o bloco de armadura, na mesma grade,
-           reproduzindo o alinhamento por linha do documento original. -->
-      <div class="weapons-grid" id="weaponsGrid"></div>
     </div>
 
-    <div class="p2-bottom-left">
-      <h2 class="section-title-serif">Description</h2>
-      <div class="description-fields" id="descriptionFields"></div>
-    </div>
+    <h2 class="p2-titulo">Outras características</h2>
+    <div class="blank-rows cols3" id="outrasRows"></div>
 
-    <div class="p2-bottom-right">
-      <button class="portrait-frame" id="portraitBtn-full" type="button" aria-label="Enviar retrato adicional" data-portrait="full">
-        <img class="portrait-img" id="portraitImg-full" alt="">
-      </button>
-      <input class="portrait-input" id="portraitInput-full" type="file" accept="image/*" hidden>
-    </div>
+    <h2 class="p2-titulo">Antecedentes</h2>
+    <div class="blank-rows cols3" id="antecedentesRows"></div>
+
+    <h2 class="p2-titulo">Combate</h2>
+    <!-- A tabela de armas e a faixa de armadura são montadas pelo script aqui dentro -->
+    <div class="combat-wrap" id="weaponsGrid"></div>
+
+    <h2 class="p2-titulo">Description</h2>
+    <div class="description-fields cols3" id="descriptionFields"></div>
 
     <div class="p2-notes">
-      <h2 class="section-title-serif">Anotações</h2>
+      <h2 class="p2-titulo">Anotações</h2>
       <div class="notes-area" data-key="anotacoes" contenteditable="true"></div>
     </div>
 

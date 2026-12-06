@@ -43,7 +43,6 @@ const SKILLS = {
 };
 
 const DESCRIPTION_FIELDS = ['Idade', 'Data de Nascimento', 'Cabelo', 'Olhos', 'Etnia', 'Nacionalidade', 'Altura', 'Peso', 'Sexo'];
-const WEAPON_LABELS = ['Arma', 'Tipo', 'Dano', 'Descrição'];
 const ARMOR_LABELS = ['Tipo', 'Proteção', 'Penalidade', 'Descrição'];
 
 const STATE_KEY = 'bhcFichaUniversal_v1';
@@ -224,24 +223,6 @@ function buildBlankRows(containerId, count, keyPrefix) {
   }
 }
 
-/** Monta as 7 linhas da tabela de Inventário. */
-function buildInventory() {
-  const body = document.getElementById('inventoryBody');
-  const cols = ['item', 'categoria', 'qtd', 'tamanho', 'obs'];
-  for (let r = 0; r < 7; r++) {
-    const tr = document.createElement('tr');
-    cols.forEach((c) => {
-      const td = document.createElement('td');
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.dataset.key = `inventario-${r}-${c}`;
-      td.appendChild(input);
-      tr.appendChild(td);
-    });
-    body.appendChild(tr);
-  }
-}
-
 /** Monta as linhas de Qualidades ou Defeitos (nome + tipo + custo). */
 function buildQDRows(containerId, keyPrefix, count) {
   const container = document.getElementById(containerId);
@@ -284,71 +265,107 @@ function buildLabeledField(label, key, extraClass) {
   return field;
 }
 
-/** Monta um bloco de arma (Arma/Tipo/Dano/Descrição + 2 linhas extra). */
-function buildWeaponBlock(index) {
-  const block = document.createElement('div');
-  block.className = 'weapon-block';
+/** Tabela de Combate (uma linha por arma) + faixa de Armadura, como no Mage.
+ *  Colunas: Arma, Tipo, Atributo e Habilidade do acerto, Dano (ex.: 1d8), Alcance, Cadência, Pente + botões. */
+const QTD_ARMAS = 5;
+const COLUNAS_COMBATE = [
+  { k: 'arma', t: 'Arma', w: 17 },
+  { k: 'tipo', t: 'Tipo', w: 11 },
+  { k: 'atributo', t: 'Atributo', w: 14, sel: 'attribute' },
+  { k: 'habilidade', t: 'Habilidade', w: 15, sel: 'skill' },
+  { k: 'dano', t: 'Dano', w: 9 },
+  { k: 'alcance', t: 'Alcance', w: 8 },
+  { k: 'cadencia', t: 'Cad.', w: 7 },
+  { k: 'pente', t: 'Pente', w: 7 },
+];
 
-  WEAPON_LABELS.forEach((label) => {
-    block.appendChild(buildLabeledField(label, `arma-${index}-${slug(label)}`));
-  });
-
-  for (let e = 0; e < 2; e++) {
-    const extra = document.createElement('input');
-    extra.type = 'text';
-    extra.className = 'weapon-extra-line';
-    extra.dataset.key = `arma-${index}-extra-${e}`;
-    block.appendChild(extra);
-  }
-
-  // Rolar com esta arma: escolhe o Atributo e a Habilidade do acerto; o dado do dano vem do campo "Dano" (ex.: 1d8).
-  const roll = document.createElement('div');
-  roll.className = 'weapon-roll no-print';
-  const selA = document.createElement('select');
-  selA.dataset.key = `arma-${index}-atributo`;
-  selA.dataset.role = 'attribute';
-  selA.setAttribute('aria-label', 'Atributo do acerto');
-  const selH = document.createElement('select');
-  selH.dataset.key = `arma-${index}-habilidade`;
-  selH.dataset.role = 'skill';
-  selH.setAttribute('aria-label', 'Habilidade do acerto');
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'weapon-roll-btn';
-  btn.dataset.arma = String(index);
-  btn.textContent = 'Atacar';
-  btn.title = 'Rola o acerto com o Atributo e a Habilidade escolhidos; depois você rola o dano';
-  roll.append(selA, selH, btn);
-  block.appendChild(roll);
-
-  return block;
-}
-
-/**
- * Monta a grade compartilhada de Armamento + Armadura: 3 blocos de arma e,
- * na 4ª célula (ao lado do 3º bloco de arma), o bloco de Armadura — exatamente
- * como alinhado no documento original.
- */
 function buildWeaponsAndArmor() {
-  const grid = document.getElementById('weaponsGrid');
+  const wrap = document.getElementById('weaponsGrid');
 
-  for (let w = 0; w < 3; w++) {
-    grid.appendChild(buildWeaponBlock(w));
-  }
+  const table = document.createElement('table');
+  table.className = 'combat-table';
 
-  const armorBlock = document.createElement('div');
-  armorBlock.className = 'armor-block';
-
-  const heading = document.createElement('h3');
-  heading.className = 'subsection-title-serif armadura-heading';
-  heading.textContent = 'Armadura';
-  armorBlock.appendChild(heading);
-
-  ARMOR_LABELS.forEach((label) => {
-    armorBlock.appendChild(buildLabeledField(label, `armadura-${slug(label)}`));
+  const cg = document.createElement('colgroup');
+  COLUNAS_COMBATE.forEach((c) => {
+    const col = document.createElement('col');
+    col.style.width = c.w + '%';
+    cg.appendChild(col);
   });
+  const colAc = document.createElement('col');
+  colAc.style.width = '12%';
+  colAc.className = 'no-print';
+  cg.appendChild(colAc);
+  table.appendChild(cg);
 
-  grid.appendChild(armorBlock);
+  const thead = document.createElement('thead');
+  const trh = document.createElement('tr');
+  COLUNAS_COMBATE.forEach((c) => {
+    const th = document.createElement('th');
+    th.textContent = c.t;
+    trh.appendChild(th);
+  });
+  const thAc = document.createElement('th');
+  thAc.className = 'no-print';
+  thAc.textContent = 'Rolar';
+  trh.appendChild(thAc);
+  thead.appendChild(trh);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  for (let w = 0; w < QTD_ARMAS; w++) {
+    const tr = document.createElement('tr');
+    COLUNAS_COMBATE.forEach((c) => {
+      const td = document.createElement('td');
+      if (c.sel) {
+        const sel = document.createElement('select');
+        sel.className = 'weapon-select';
+        sel.required = true;
+        sel.dataset.key = `arma-${w}-${c.k}`;
+        sel.dataset.role = c.sel;
+        sel.setAttribute('aria-label', `${c.t} do acerto (arma ${w + 1})`);
+        td.appendChild(sel);
+      } else {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.dataset.key = `arma-${w}-${c.k}`;
+        input.setAttribute('aria-label', `${c.t} (arma ${w + 1})`);
+        td.appendChild(input);
+      }
+      tr.appendChild(td);
+    });
+    const tdAc = document.createElement('td');
+    tdAc.className = 'no-print c-acoes';
+    const acoes = document.createElement('div');
+    acoes.className = 'weapon-acoes';
+    [['atacar', 'Atacar', 'Rola o acerto com o Atributo e a Habilidade escolhidos'], ['dano', 'Dano', 'Rola só o dado de dano da arma']].forEach(([acao, texto, dica]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'weapon-roll-btn';
+      b.dataset.arma = String(w);
+      b.dataset.acao = acao;
+      b.textContent = texto;
+      b.title = dica;
+      acoes.appendChild(b);
+    });
+    tdAc.appendChild(acoes);
+    tr.appendChild(tdAc);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+
+  // Armadura: uma faixa abaixo da tabela (mesmas chaves de antes)
+  const strip = document.createElement('div');
+  strip.className = 'armor-strip';
+  const rot = document.createElement('span');
+  rot.className = 'armor-label';
+  rot.textContent = 'Armadura';
+  strip.appendChild(rot);
+  ARMOR_LABELS.forEach((label) => {
+    strip.appendChild(buildLabeledField(label, `armadura-${slug(label)}`, 'weapon-field armor-f-' + slug(label)));
+  });
+  wrap.appendChild(strip);
+
   preencherSelectsDeTracos();
 }
 
@@ -490,6 +507,14 @@ function setupPortraitUpload(btnId, inputId, imgId) {
 function wirePortraits() {
   setupPortraitUpload('portraitBtn-main', 'portraitInput-main', 'portraitImg-main');
   setupPortraitUpload('portraitBtn-full', 'portraitInput-full', 'portraitImg-full');
+  const rem = document.getElementById('corpoRemover');
+  if (rem) rem.addEventListener('click', () => {
+    const img = document.getElementById('portraitImg-full');
+    const btn = document.getElementById('portraitBtn-full');
+    img.removeAttribute('src');
+    btn.classList.remove('has-photo');
+    saveState();
+  });
 }
 
 function wireToolbar() {
@@ -973,14 +998,12 @@ function registrarLog(info) {
 }
 
 /* --------------------------------------------------------------------------
-   AJUSTE MANUAL DA ROLAGEM
-   - Dados extras (+) ou tirados (−) da reserva (Narrativo) ou bônus/penalidade no total (Clássico).
-     Volta a zero depois de cada rolagem.
-   - Escolha à mão do Atributo e da Habilidade, sem precisar marcar na ficha.
+   AJUSTE DA ROLAGEM
+   Botões + e − tiram ou somam dados na reserva (Narrativo) ou bônus no total (Clássico).
+   Sem "Fixar", o ajuste volta a zero depois de cada rolagem; com "Fixar" ele fica.
    -------------------------------------------------------------------------- */
 let rollAdjust = 0;
-const NENHUM = '__nenhum';
-const manual = { attr: '', skill: '' }; // '' = o que está marcado na ficha
+let ajusteFixo = false;
 
 function nomesDeTracos(role) {
   return [...document.querySelectorAll(`.trait-row[data-role="${role}"] .trait-label`)]
@@ -995,23 +1018,17 @@ function tracoPorNome(role, nome) {
   return { label: nome, value: parseInt(row.querySelector('.dots').dataset.value, 10) || 0 };
 }
 
-/** Enche os seletores (das armas e do ajuste manual) com os nomes que estão na ficha agora. */
+/** Enche os seletores das armas com os nomes que estão na ficha agora. */
 function preencherSelectsDeTracos() {
   document.querySelectorAll('select[data-role]').forEach((sel) => {
     const role = sel.dataset.role;
     const atual = sel.value;
     const rotulo = role === 'attribute' ? 'Atributo' : 'Habilidade';
-    const extra = sel.dataset.manual ? `<option value="">${rotulo} (ficha)</option><option value="${NENHUM}">${rotulo}: nenhum</option>` : `<option value="">${rotulo}...</option>`;
-    sel.innerHTML = extra + nomesDeTracos(role).map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+    sel.innerHTML = `<option value="">${rotulo}...</option>` +
+      nomesDeTracos(role).map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
     if (atual && ![...sel.options].some((o) => o.value === atual)) sel.add(new Option(atual, atual));
     sel.value = atual;
   });
-}
-
-function resolverTraco(role, escolha) {
-  if (escolha === NENHUM) return { label: '', value: 0 };
-  if (escolha) return tracoPorNome(role, escolha);
-  return getSelectedTrait(role);
 }
 
 function mostrarAjuste() {
@@ -1019,10 +1036,8 @@ function mostrarAjuste() {
   if (v) v.textContent = rollAdjust > 0 ? `+${rollAdjust}` : String(rollAdjust);
   const lab = document.getElementById('raLabel');
   if (lab) lab.textContent = rollMode === 'classico' ? 'Bônus no total' : 'Dados extras';
-  const box = document.getElementById('raManualBox');
-  const alt = document.getElementById('raManual');
-  const manualAtivo = !!(manual.attr || manual.skill);
-  if (alt) alt.classList.toggle('on', manualAtivo || (box && !box.hidden));
+  const fix = document.getElementById('raFixar');
+  if (fix) { fix.classList.toggle('on', ajusteFixo); fix.setAttribute('aria-pressed', String(ajusteFixo)); }
 }
 
 function ajustarRolagem(delta) {
@@ -1035,29 +1050,15 @@ function wireAjusteManual() {
   if (!menos) return;
   menos.addEventListener('click', () => ajustarRolagem(-1));
   document.getElementById('raMais').addEventListener('click', () => ajustarRolagem(1));
-  const box = document.getElementById('raManualBox');
-  document.getElementById('raManual').addEventListener('click', () => {
-    box.hidden = !box.hidden;
-    if (!box.hidden) preencherSelectsDeTracos();
-    document.getElementById('raManual').setAttribute('aria-expanded', String(!box.hidden));
-    mostrarAjuste();
-  });
-  const sa = document.getElementById('raAttr');
-  const sh = document.getElementById('raSkill');
-  [sa, sh].forEach((s) => { s.dataset.manual = '1'; });
-  preencherSelectsDeTracos();
-  sa.addEventListener('change', () => { manual.attr = sa.value; mostrarAjuste(); });
-  sh.addEventListener('change', () => { manual.skill = sh.value; mostrarAjuste(); });
-  // os nomes podem mudar na ficha (duplo clique no nome): atualiza ao abrir qualquer seletor
+  document.getElementById('raFixar').addEventListener('click', () => { ajusteFixo = !ajusteFixo; mostrarAjuste(); });
+  // os nomes podem mudar na ficha (duplo clique no nome): atualiza ao abrir um seletor de arma
   document.addEventListener('focusin', (e) => { if (e.target.matches('select[data-role]')) preencherSelectsDeTracos(); });
-  document.getElementById('raLimpar').addEventListener('click', () => {
-    manual.attr = ''; manual.skill = ''; rollAdjust = 0;
-    sa.value = ''; sh.value = '';
-    mostrarAjuste();
-  });
   document.getElementById('weaponsGrid').addEventListener('click', (e) => {
     const b = e.target.closest('.weapon-roll-btn');
-    if (b) rolarArma(parseInt(b.dataset.arma, 10));
+    if (!b) return;
+    const i = parseInt(b.dataset.arma, 10);
+    if (b.dataset.acao === 'dano') rolarDano(armaDoIndice(i));
+    else rolarArma(i);
   });
   mostrarAjuste();
 }
@@ -1073,18 +1074,17 @@ function sufixoAjuste(ajuste) {
 function performRoll() {
   if (diceRolling) return; // ignora cliques enquanto o dado está girando
 
-  let attr = resolverTraco('attribute', manual.attr);
-  let skill = resolverTraco('skill', manual.skill);
+  let attr = getSelectedTrait('attribute');
+  let skill = getSelectedTrait('skill');
   const box = document.getElementById('rollResult');
 
   // só dados soltos (ex.: "rola 3 dados"): sem Atributo nem Habilidade, mas com ajuste positivo
-  if (!attr && !skill && rollAdjust > 0 && !manual.attr && !manual.skill) {
+  if (!attr && !skill && rollAdjust > 0) {
     attr = { label: '', value: 0 };
     skill = { label: '', value: 0 };
   }
   if (!attr || !skill) {
-    box.innerHTML = '<p class="roll-empty">Selecione um Atributo e uma Perícia e clique no dado.' +
-      '<span class="roll-empty-sub">Ou escolha à mão em "Escolher à mão".</span></p>';
+    box.innerHTML = '<p class="roll-empty">Selecione um Atributo e uma Perícia e clique no dado.</p>';
     return;
   }
 
@@ -1095,7 +1095,7 @@ function performRoll() {
 function executarRolagem(ctx) {
   const penalty = getHealthPenalty();
   const ajuste = ctx.ajuste || 0;
-  rollAdjust = 0;
+  if (!ajusteFixo) rollAdjust = 0;
   mostrarAjuste();
   if (rollMode === 'narrativo') {
     renderNarrativo(ctx.attr, ctx.skill, penalty, ajuste, ctx.arma);
@@ -1125,6 +1125,10 @@ function lerDano(texto) {
   const fixo = t.match(/^(\d+)$/);
   if (fixo) return { qtd: 0, lados: 0, bonus: parseInt(fixo[1], 10), texto: fixo[1] };
   return null;
+}
+
+function armaDoIndice(i) {
+  return { indice: i, nome: valorDoCampo(`arma-${i}-arma`) || `Arma ${i + 1}`, dano: lerDano(valorDoCampo(`arma-${i}-dano`)) };
 }
 
 function rolarArma(i) {
@@ -1602,11 +1606,10 @@ document.addEventListener('DOMContentLoaded', () => {
   buildStatusRows(document.querySelector('#statusBlock-sanidade .status-rows'), SANIDADE_STATES, 'sanidade');
   buildAttributesGrid();
   buildSkillsGrid();
-  buildBlankRows('outrasRows', 7, 'outras');
-  buildBlankRows('antecedentesRows', 6, 'antecedentes');
-  buildInventory();
-  buildQDRows('qualidadesRows', 'qualidade', 4);
-  buildQDRows('defeitosRows', 'defeito', 4);
+  buildBlankRows('outrasRows', 9, 'outras');
+  buildBlankRows('antecedentesRows', 9, 'antecedentes');
+  buildQDRows('qualidadesRows', 'qualidade', 6);
+  buildQDRows('defeitosRows', 'defeito', 6);
   buildWeaponsAndArmor();
   buildDescription();
 

@@ -1085,25 +1085,104 @@ input[type="text"].cfg-input:hover, input[type="text"].cfg-input:focus { backgro
 @media print { .btn-iniciativa, .toolbar-seg, .toolbar-back { display: none !important; } }
 
 
-/* ---- Ajuste da rolagem e rolagem por arma (não saem no PDF: .no-print) ---- */
-.roll-adjust { width: 70.8mm; margin: 2mm auto 0; font-family: var(--f-sans); font-size: 2.9mm; display: flex; flex-direction: column; gap: 1.2mm; }
-.ra-line { display: flex; align-items: center; justify-content: center; gap: 1.4mm; }
+/* ---- Ajuste da rolagem e rolagem por arma (botões não saem no PDF: .no-print) ---- */
+.roll-adjust { width: 70.8mm; margin: 2mm auto 0; font-family: var(--f-sans); font-size: 2.9mm; }
+.ra-line { display: flex; align-items: center; justify-content: center; gap: 1.6mm; }
 .ra-label { opacity: .75; margin-right: 1mm; }
-.ra-line button, .ra-manual button, .weapon-roll-btn, .roll-dano-btn {
+.ra-line button, .weapon-roll-btn, .roll-dano-btn {
   font: inherit; color: var(--c-text); background: transparent; border: .3mm solid var(--c-text);
   border-radius: 1.4mm; cursor: pointer; padding: .3mm 1.8mm; line-height: 1.4;
 }
 .ra-line #raMenos, .ra-line #raMais { width: 5.5mm; padding: 0; font-weight: 700; }
 .ra-line output { min-width: 6mm; text-align: center; font-weight: 700; }
 .ra-toggle.on { background: var(--c-text); color: var(--c-bg); }
-.ra-line button:hover, .ra-manual button:hover, .weapon-roll-btn:hover, .roll-dano-btn:hover { opacity: .75; }
-.ra-manual { display: flex; flex-wrap: wrap; gap: 1.2mm; justify-content: center; }
-.ra-manual select, .weapon-roll select {
-  font: inherit; font-size: 2.8mm; color: var(--c-text); background: var(--c-bg);
-  border: .3mm solid var(--c-text); border-radius: 1.2mm; padding: .2mm .6mm; max-width: 34mm; flex: 1 1 0; min-width: 0;
-}
-.weapon-roll { display: flex; align-items: center; gap: 1mm; margin-top: 1mm; font-family: var(--f-sans); font-size: 2.8mm; }
-.weapon-roll select { max-width: 24mm; flex: 1 1 0; min-width: 0; }
-.weapon-roll-btn { font-weight: 700; flex: none; }
+.ra-line button:hover, .weapon-roll-btn:hover, .roll-dano-btn:hover { opacity: .75; }
 .roll-dano-btn { display: block; width: 100%; margin-top: 1.5mm; font-weight: 700; padding: .8mm 2mm; }
-@media print { .roll-adjust, .weapon-roll, .roll-dano-btn { display: none !important; } }
+
+/* Armas: a grade não pode passar da página, e Atributo/Habilidade ficam como as linhas da ficha */
+.weapons-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.weapons-grid > * { min-width: 0; }
+.weapon-select {
+  display: block; width: 100%; min-width: 0; box-sizing: border-box;
+  font-family: var(--f-sans); font-size: 3.4mm; height: 4.6mm; padding: 0; margin-bottom: .6mm;
+  color: var(--c-text); background: transparent; border: 0; border-bottom: .35mm solid var(--c-text); border-radius: 0;
+}
+.weapon-select option { background: var(--c-bg); color: var(--c-text); }
+.weapon-acoes { display: flex; gap: 1.5mm; margin-top: 1mm; font-family: var(--f-sans); font-size: 2.9mm; }
+.weapon-acoes .weapon-roll-btn { flex: 1; font-weight: 700; }
+@media print {
+  .roll-adjust, .weapon-acoes, .roll-dano-btn { display: none !important; }
+  .weapon-select { appearance: none; -webkit-appearance: none; }
+  .weapon-select:required:invalid { color: transparent; }
+}
+
+
+/* ==========================================================================
+   PÁGINA 2 — faixas na largura toda (estilo Mage): sobrescreve a grade antiga
+   ========================================================================== */
+#page2 { display: flex; flex-direction: column; }
+.p2-titulo {
+  display: flex; align-items: center; gap: 3mm;
+  font-family: var(--f-display); font-weight: 700; font-size: 5.6mm; line-height: 1.1;
+  margin: 0 0 2.4mm; text-align: center;
+}
+.p2-titulo::before, .p2-titulo::after {
+  content: ""; flex: 1; height: 1.1mm;
+  border-top: .3mm solid var(--c-text); border-bottom: .3mm solid var(--c-text); opacity: .75;
+}
+#page2 > .p2-titulo ~ .p2-titulo, #page2 > .qd-pair ~ .p2-titulo, #page2 > .blank-rows ~ .p2-titulo,
+#page2 > .combat-wrap ~ .p2-titulo { margin-top: 5mm; }
+.p2-notes { display: flex; flex-direction: column; flex: 1 1 auto; margin-top: 5mm; grid-column: auto; grid-row: auto; }
+.p2-notes .notes-area { flex: 1 1 auto; min-height: 30mm; }
+
+/* Qualidades e Defeitos lado a lado, 6 linhas cada */
+.qd-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 9mm; }
+.qd-pair .qd-table { margin-bottom: 0; }
+.qd-row { height: 6mm; }
+
+/* Outras características e Antecedentes em 3 colunas (9 linhas) */
+.blank-rows.cols3 {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 7mm; row-gap: .6mm; margin-bottom: 0;
+}
+.blank-rows.cols3 .blank-row { min-width: 0; height: 6.2mm; }
+
+/* Combate: tabela larga, uma arma por linha */
+.combat-wrap { min-width: 0; }
+.combat-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.combat-table th {
+  font-family: var(--f-sans); font-weight: 700; font-size: 3.2mm; text-align: left;
+  border: .3mm solid var(--c-text); padding: 1mm 1.4mm; white-space: nowrap; overflow: hidden;
+}
+.combat-table td { border: .3mm solid var(--c-text); height: 8.4mm; padding: 0; }
+.combat-table td input[type="text"] { height: 100%; width: 100%; padding: 0 1.4mm; font-size: 3.3mm; }
+.combat-table td .weapon-select {
+  height: 100%; width: 100%; margin: 0; padding: 0 .8mm; border: 0; font-size: 3.2mm; text-overflow: ellipsis;
+}
+.combat-table td.c-acoes { padding: .8mm 1mm; }
+.combat-table .weapon-acoes { margin: 0; height: 100%; align-items: stretch; }
+.combat-table .weapon-roll-btn { padding: 0 .5mm; font-size: 2.9mm; }
+.armor-strip { display: flex; align-items: baseline; gap: 5mm; margin-top: 3mm; }
+.armor-label { font-family: var(--f-serif); font-size: 5mm; flex: none; }
+.armor-strip .weapon-field { flex: 1 1 0; min-width: 0; }
+.armor-strip .weapon-field.armor-f-descricao { flex: 2.2 1 0; }
+.armor-strip .weapon-field input[type="text"] { flex: 1; min-width: 0; }
+
+/* Description em 3 colunas */
+.description-fields.cols3 {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 7mm; row-gap: 1.2mm;
+}
+.description-fields.cols3 .desc-field { min-width: 0; }
+.description-fields.cols3 .desc-field input[type="text"] { flex: 1; min-width: 0; }
+
+/* Imagem do corpo: agora mora nas Configurações (não sai no PDF) */
+.cfg-corpo {
+  position: relative; display: block; width: 100%; height: 130px; margin-top: 8px; overflow: hidden;
+  background: #222; border: 1px dashed #666; border-radius: 8px; color: #bbb; font-size: 13px; cursor: pointer;
+}
+.cfg-corpo .portrait-img { object-fit: contain; }
+.cfg-corpo-txt { position: relative; }
+.cfg-corpo.has-photo .cfg-corpo-txt { display: none; }
+
+/* Qualidades/Defeitos: as colunas (com o espaço entre elas) somam 100% e não passam da margem */
+.qd-headers { grid-template-columns: 44% 25% 27%; column-gap: 2%; }
+.qd-row { grid-template-columns: 44% 25% 27%; column-gap: 2%; }
