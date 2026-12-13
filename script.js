@@ -46,6 +46,9 @@ const DESCRIPTION_FIELDS = ['Idade', 'Data de Nascimento', 'Cabelo', 'Olhos', 'E
 const ARMOR_LABELS = ['Tipo', 'Proteção', 'Penalidade', 'Descrição'];
 
 const STATE_KEY = 'bhcFichaUniversal_v1';
+// Ficha aberta pela lista "Minhas fichas" (ficha.html?id=...): fica no IndexedDB, não no localStorage.
+const FICHA_ID = window.FICHA_LOCAL_ID || null;
+let fichaCarregada = !FICHA_ID; // no modo "Minhas fichas" só salva depois de carregar (senão apagaria a ficha com os padrões)
 
 /* ==========================================================================
    2) UTILITÁRIOS
@@ -529,6 +532,7 @@ function wireToolbar() {
     }
     const ok = confirm('Isso vai apagar todos os dados preenchidos nesta ficha. Deseja continuar?');
     if (!ok) return;
+    if (FICHA_ID) { limparFicha(); salvarFichaLocal(); return; }
     localStorage.removeItem(STATE_KEY);
     location.reload();
   });
@@ -589,7 +593,7 @@ function collectState() {
 
 /** Resumo da ficha para a página inicial (nome, barras e estados). Só neste navegador. */
 function gravarResumo() {
-  if (window.FICHA_TEMP) return; // olhando a ficha de outra pessoa: não mexe no resumo da minha
+  if (window.FICHA_TEMP || FICHA_ID) return; // ficha de outra pessoa, ou da lista "Minhas fichas": não mexe no resumo da página inicial
   try {
     const barra = (nome) => {
       const g = document.querySelector(`.bar-group[data-bar="${nome}"]`);
@@ -615,7 +619,18 @@ function gravarResumo() {
   } catch (err) { /* o resumo é opcional */ }
 }
 
+/** Salva a ficha aberta pela lista "Minhas fichas" (IndexedDB). */
+function salvarFichaLocal() {
+  if (!fichaCarregada || !window.BHCFichas) return;
+  window.BHCFichas.salvar(FICHA_ID, collectState()).then(flashSaveIndicator).catch((err) => {
+    console.warn('Não foi possível salvar a ficha.', err);
+    const ind = document.getElementById('saveIndicator');
+    if (ind) { ind.textContent = 'Não consegui salvar'; ind.classList.add('show'); }
+  });
+}
+
 function saveState() {
+  if (FICHA_ID) { salvarFichaLocal(); return; }
   gravarResumo();
   // Ficha conectada à Artemis: salva no Firebase em vez do navegador
   if (window.ARTEMIS_ONLINE) {
@@ -1636,8 +1651,62 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Restaura dados salvos (se existirem), sobrepondo os padrões.
   // Com a ficha conectada à Artemis, quem carrega os dados é o integracao.js.
-  if (!window.ARTEMIS_ONLINE) applyState(loadState());
+  if (FICHA_ID) {
+    prepararBarraDeFichas();
+    carregarFichaLocal();
+  } else if (!window.ARTEMIS_ONLINE) {
+    applyState(loadState());
+  }
 });
+
+/* ==========================================================================
+   FICHA DA LISTA "MINHAS FICHAS" (ficha.html?id=...)
+   ========================================================================== */
+
+/** Barra do topo sem o atalho da Mesa: só volta para a lista e exporta esta ficha. */
+function prepararBarraDeFichas() {
+  const voltar = document.querySelector('.toolbar-back');
+  if (voltar) { voltar.href = 'fichas.html'; voltar.setAttribute('aria-label', 'Voltar às minhas fichas'); }
+  const seg = document.querySelector('.toolbar-seg');
+  if (seg) {
+    seg.setAttribute('aria-label', 'Minhas fichas');
+    seg.innerHTML = '<a href="fichas.html" class="on">Minhas fichas</a>';
+  }
+  const ex = document.getElementById('btnExportar');
+  if (ex) {
+    ex.hidden = false;
+    ex.addEventListener('click', () => {
+      if (window.BHCFichas) window.BHCFichas.baixarEstado(collectState());
+    });
+  }
+  // Ao fechar a aba, grava na hora o que estiver pendente
+  const gravarJa = () => { clearTimeout(saveTimeout); salvarFichaLocal(); };
+  window.addEventListener('pagehide', gravarJa);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') gravarJa(); });
+}
+
+function avisoDeFicha(titulo, texto) {
+  const d = document.createElement('div');
+  d.className = 'ficha-aviso no-print';
+  d.innerHTML = '<div class="ficha-aviso-caixa"><strong></strong><p></p><a class="ficha-aviso-btn" href="fichas.html">Ir para Minhas fichas</a></div>';
+  d.querySelector('strong').textContent = titulo;
+  d.querySelector('p').textContent = texto;
+  document.body.appendChild(d);
+}
+
+async function carregarFichaLocal() {
+  if (!window.BHCFichas) { avisoDeFicha('Não consegui abrir', 'Faltou um arquivo do site. Recarregue a página.'); return; }
+  try {
+    const f = await window.BHCFichas.obter(FICHA_ID);
+    if (!f) { avisoDeFicha('Ficha não encontrada', 'Essa ficha não existe neste navegador. Ela pode ter sido excluída, ou você está em outro navegador ou aparelho.'); return; }
+    if (f.estado) applyState(f.estado);
+    document.title = (f.nome ? f.nome + ' — ' : '') + 'Ficha Universal — Black Hole Clube';
+    fichaCarregada = true;
+  } catch (err) {
+    console.error(err);
+    avisoDeFicha('Não consegui abrir a ficha', 'Este navegador não está deixando ler as fichas guardadas (isso acontece em janelas anônimas).');
+  }
+}
 
 /* ==========================================================================
    7) PONTE COM A ARTEMIS — usada pelo integracao.js (Firebase)

@@ -47,6 +47,7 @@
   </nav>
   <div class="toolbar-actions">
     <button id="btnPrint" type="button">Imprimir / Salvar PDF</button>
+    <button id="btnExportar" type="button" hidden>Exportar ficha</button>
     <button id="btnReset" type="button">Limpar ficha</button>
     <span id="artemisStatus" class="artemis-status" aria-live="polite"></span>
     <span id="saveIndicator" class="save-indicator" aria-live="polite"></span>
@@ -347,8 +348,13 @@
     window.ARTEMIS_ONLINE = !!(configurado && (temLink || vinculado));
     // ?temp=1: o mestre está só olhando a ficha de outra pessoa (não troca a ficha ligada a este navegador)
     window.FICHA_TEMP = new URLSearchParams(location.search).get('temp') === '1';
+    // ?id=...: ficha guardada na lista "Minhas fichas" (neste navegador); nunca liga à Artemis
+    var idLocal = new URLSearchParams(location.search).get('id');
+    window.FICHA_LOCAL_ID = idLocal && /^[A-Za-z0-9_-]{3,64}$/.test(idLocal) ? idLocal : null;
+    if (window.FICHA_LOCAL_ID) window.ARTEMIS_ONLINE = false;
   })();
 </script>
+<script src="fichas-db.js"></script>
 <script src="script.js"></script>
 <script type="module" src="integracao.js"></script>
 </body>

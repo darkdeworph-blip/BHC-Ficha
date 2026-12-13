@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minhas fichas — Black Hole Clube</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="bhc.css">
+</head>
+<body class="fichas-pg">
+
+<header class="fi-topo">
+  <a class="bhc-quadro" href="./" aria-label="Voltar ao início">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+  </a>
+  <h1>Minhas fichas</h1>
+  <div class="fi-acoes">
+    <button class="bhc-btn verm mini" id="btnNova" type="button">Nova ficha</button>
+    <button class="bhc-btn mini" id="btnImportar" type="button">Importar</button>
+    <button class="bhc-btn mini" id="btnExportarTodas" type="button">Exportar todas</button>
+  </div>
+</header>
+
+<main class="fi-centro">
+  <p class="fi-aviso" id="avisoBackup" hidden></p>
+  <p class="fi-aviso erro" id="avisoErro" hidden></p>
+
+  <div class="fi-lista" id="lista" aria-live="polite"></div>
+
+  <div class="fi-vazio" id="vazio" hidden>
+    <p>Você ainda não tem fichas aqui.</p>
+    <p class="fi-sub">Crie uma nova ou importe um arquivo <b>.json</b> que você exportou antes.</p>
+  </div>
+
+  <p class="fi-rodape" id="rodape"></p>
+  <p class="fi-rodape fi-nota">As fichas ficam guardadas só neste navegador. Se você limpar os dados do site ou trocar de aparelho, elas somem: use <b>Exportar</b> para guardar uma cópia.</p>
+</main>
+
+<input type="file" id="arquivo" accept=".json,application/json" multiple hidden>
+<div class="fi-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="fichas-db.js"></script>
+<script src="fichas.js"></script>
+</body>
+</html>

@@ -1186,3 +1186,21 @@ input[type="text"].cfg-input:hover, input[type="text"].cfg-input:focus { backgro
 /* Qualidades/Defeitos: as colunas (com o espaço entre elas) somam 100% e não passam da margem */
 .qd-headers { grid-template-columns: 44% 25% 27%; column-gap: 2%; }
 .qd-row { grid-template-columns: 44% 25% 27%; column-gap: 2%; }
+
+
+/* ---- Ficha aberta pela lista "Minhas fichas" ---- */
+.toolbar-actions [hidden] { display: none !important; }
+.ficha-aviso {
+  position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .8); padding: 20px;
+}
+.ficha-aviso-caixa {
+  max-width: 420px; background: #111; color: #fff; border: 1px solid #fff; border-radius: 10px;
+  padding: 22px; font-family: var(--f-sans); display: flex; flex-direction: column; gap: 10px; text-align: center;
+}
+.ficha-aviso-caixa strong { font-size: 18px; }
+.ficha-aviso-caixa p { margin: 0; font-size: 14px; line-height: 1.5; color: #ddd; }
+.ficha-aviso-btn {
+  align-self: center; margin-top: 6px; padding: 10px 22px; border-radius: 999px; background: #cc0000;
+  color: #fff; font-weight: 700; text-decoration: none;
+}
