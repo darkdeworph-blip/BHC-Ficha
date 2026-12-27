@@ -830,8 +830,7 @@ input.weapon-extra-line {
   /* Anotações: só saem se tiverem texto (e se a opção estiver ligada) */
   .notes-page { display: none !important; min-height: 0; }
   .notes-page.tem-texto { display: block !important; }
-  html.sem-notas-pdf .notes-page { display: none !important; }
-  .notes-text { display: none !important; }
+    .notes-text { display: none !important; }
   .notes-page .notes-print { display: block; }
   @page {
     size: A4;
@@ -1204,3 +1203,307 @@ input[type="text"].cfg-input:hover, input[type="text"].cfg-input:focus { backgro
   align-self: center; margin-top: 6px; padding: 10px 22px; border-radius: 999px; background: #cc0000;
   color: #fff; font-weight: 700; text-decoration: none;
 }
+
+
+/* ==========================================================================
+   EVASÃO / ARMADURA / DURABILIDADE (página 1) e faixa de Armadura (página 2)
+   ========================================================================== */
+.combate-row { gap: 2.4mm; align-items: flex-start; }
+.escudo-bloco { text-align: center; flex: none; }
+.escudo-bloco .shield-wrap { width: 15mm; }
+.escudo-valor {
+  position: absolute; left: 0; right: 0; top: 36%;
+  font-family: var(--f-sans); font-weight: 800; font-size: 5mm; line-height: 1;
+}
+.escudo-rotulo {
+  margin-top: 1.2mm; background: var(--c-text); color: var(--c-bg);
+  font-family: var(--f-sans); font-weight: 800; font-size: 2.5mm; letter-spacing: .25mm;
+  text-transform: uppercase; border-radius: .8mm; padding: .5mm 0;
+}
+.shield-evasao .shield-icon .shield-inner { stroke-width: 2; opacity: .55; }
+.armadura-bloco.quebrada .escudo-valor { opacity: .55; }
+.armadura-bloco.quebrada .shield-icon { opacity: .6; }
+.armadura-bloco.quebrada .sh-out { stroke-dasharray: 7 5; }
+
+.durabilidade-grid {
+  display: grid; grid-template-columns: repeat(3, 4.9mm); grid-auto-rows: 5.6mm; gap: 1mm 1mm;
+  flex: none; margin-left: auto;
+}
+.mini-escudo {
+  background: none; border: 0; padding: 0; margin: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.mini-escudo svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mini-escudo path { fill: none; stroke: var(--c-text); stroke-width: 7; stroke-linejoin: round; }
+.mini-escudo .mini-x { stroke-width: 9; stroke-linecap: round; opacity: 0; stroke: var(--c-text); }
+.mini-escudo.marcado svg > path:first-child { fill: rgba(var(--c-ov), .85); }
+.mini-escudo.marcado .mini-x { opacity: 1; stroke: var(--c-bg); }
+.mini-escudo.fora { cursor: default; }
+.mini-escudo.fora path { stroke-dasharray: 9 9; stroke-width: 5; }
+.mini-escudo.fora svg { opacity: .28; }
+.mini-escudo:focus-visible { outline: .4mm solid var(--c-text); outline-offset: .4mm; }
+
+/* Faixa da armadura (página 2) */
+.armor-strip { display: flex; flex-direction: column; gap: 1.6mm; margin-top: 3mm; }
+.armor-row { display: flex; align-items: baseline; gap: 3mm; }
+.armor-row .armor-label { margin-right: 1mm; }
+.armor-strip .weapon-field.armor-f-nome { flex: 2 1 0; }
+.armor-strip .weapon-field.armor-num { flex: none; width: 17mm; }
+.armor-strip .weapon-field.armor-f-pen { width: 25mm; }
+.armor-strip .weapon-field.armor-f-ajuste { width: 29mm; }
+.armor-strip .weapon-field.armor-num input[type="text"] { text-align: center; }
+.armor-strip .wf-label { white-space: nowrap; }
+.armor-row2 { align-items: center; }
+.armor-tipos { display: flex; gap: 1.4mm; flex: none; }
+.armor-row2 .weapon-field.armor-f-descricao { flex: 1 1 0; }
+.chip {
+  font-family: var(--f-sans); font-size: 2.9mm; line-height: 1.3; color: var(--c-text); background: transparent;
+  border: .3mm solid var(--c-text); border-radius: 1.4mm; padding: .3mm 2mm; cursor: pointer; white-space: nowrap;
+}
+.chip.on { background: var(--c-text); color: var(--c-bg); font-weight: 700; }
+.chip-reparar { margin-left: auto; }
+@media print { .chip:not(.on) { opacity: .45; } .chip-escudo:not(.on), .chip-reparar { display: none; } }
+
+/* ajustes finos da faixa de armadura e dos rótulos dos escudos */
+.armor-row { gap: 2.2mm; }
+.armor-strip .weapon-field.armor-f-nome { flex: 1 1 0; min-width: 28mm; }
+.armor-strip .weapon-field.armor-num { width: 23mm; }
+.armor-strip .weapon-field.armor-f-pen { width: 18mm; }
+.armor-strip .weapon-field.armor-f-ajuste { width: 27mm; }
+.armor-strip .weapon-field.armor-num .wf-label { font-size: 3mm; }
+.escudo-rotulo { font-size: 2.2mm; letter-spacing: .1mm; }
+
+
+/* ---- Revisão: ícone de Evasão (rastro), Armadura em tabela, Inventário ---- */
+.armor-table td input.num-centro, .inv-table td input.num-centro { text-align: center; padding: 0; }
+.armor-table td.c-escudo { text-align: center; }
+.armor-table .chip-escudo { padding: .4mm 3mm; font-weight: 700; }
+.armor-table .chip-escudo:not(.on) { opacity: .6; }
+.armor-table td.c-acoes { padding: .8mm 1mm; }
+.combat-wrap > .p2-titulo { margin-top: 5mm; }
+.inv-table td { height: 7mm; }
+@media print { .armor-table .chip-escudo:not(.on) { opacity: 0; } }
+
+/* página 2 mais compacta para caber Armadura + Inventário + Description */
+#page2 > .p2-titulo ~ .p2-titulo, #page2 > .qd-pair ~ .p2-titulo, #page2 > .blank-rows ~ .p2-titulo,
+#page2 > .combat-wrap ~ .p2-titulo { margin-top: 3.6mm; }
+.combat-table td { height: 7.4mm; }
+.inv-table td { height: 6.4mm; }
+
+
+.bloco-equip > .p2-titulo { margin-top: 3.6mm; }
+#page3 .p2-titulo { margin-top: 4.5mm; }
+#page3 > .p2-titulo:first-child { margin-top: 0; }
+
+
+/* ==========================================================================
+   PÁGINAS 2 E 3 NO ESTILO DA PÁGINA 1: preto e branco, títulos centralizados em negrito,
+   contornos finos e cantos arredondados.
+   ========================================================================== */
+.p2-titulo { justify-content: center; text-align: center; font-size: 5.6mm; margin-bottom: 2.4mm; }
+.p2-titulo::before, .p2-titulo::after { display: none; }
+
+/* Caixas de texto */
+.box-txt { display: flex; flex-direction: column; min-width: 0; border: .3mm solid var(--c-text); border-radius: 3mm; padding: 1.6mm 2.6mm 2mm; gap: .8mm; }
+.box-txt > span { font-family: var(--f-display); font-weight: 700; font-size: 3.6mm; }
+.box-txt textarea {
+  width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--c-text); padding: 0;
+  font-family: var(--f-sans); font-size: 3.2mm; line-height: 5mm; display: block; flex: 1; min-height: 0;
+  background-image: linear-gradient(to bottom, transparent calc(5mm - .3mm), rgba(var(--c-ov), .35) calc(5mm - .3mm));
+  background-size: 100% 5mm; background-attachment: local;
+}
+
+/* Página 3: Personagem */
+.pers-top { display: grid; grid-template-columns: 64mm minmax(0, 1fr); column-gap: 5mm; margin: 2.4mm 0 0; }
+.pers-retrato-wrap { width: 64mm; height: 90mm; }
+.pers-retrato-frame { width: 100%; height: 100%; }
+.pers-retrato { position: relative; width: 100%; height: 100%; padding: 0; overflow: hidden; display: grid; place-items: center;
+  border: .3mm solid var(--c-text); border-radius: 3mm; background: rgba(var(--c-ov), .08); color: var(--c-text); }
+.pers-retrato .portrait-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+.pers-retrato.has-photo .portrait-img { display: block; }
+.pers-retrato-txt { font-family: var(--f-display); font-size: 4mm; opacity: .55; }
+.pers-retrato.has-photo .pers-retrato-txt { display: none; }
+.pers-dir { display: flex; flex-direction: column; gap: 3mm; height: 90mm; min-height: 0; }
+.pers-dir > .box-txt:last-child { flex: 1 1 auto; min-height: 0; }
+.box-dados .description-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; row-gap: 1.2mm; margin-top: .6mm; }
+.pers-duas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; margin-top: 3.4mm; height: 40mm; }
+.pers-duas .box-txt { height: 100%; }
+.box-historia { flex: 0 0 auto; height: 62mm; margin-top: 4mm; }
+.box-historia textarea { flex: 1; }
+#page3 { display: flex; flex-direction: column; }
+@media print { .pers-retrato-txt { display: none; } .pers-retrato:not(.has-photo) { background: transparent; } }
+
+/* compactação da página 2 (cabe com Inventário e Description na versão resumida) */
+#page2 .p2-titulo { font-size: 4.9mm; margin-bottom: 1.6mm; }
+#page2 > .p2-titulo ~ .p2-titulo, #page2 > .qd-pair ~ .p2-titulo, #page2 > .blank-rows ~ .p2-titulo,
+#page2 > .combat-wrap ~ .p2-titulo, .bloco-equip > .p2-titulo { margin-top: 2.6mm; }
+#page2 .qd-headers { font-size: 3.8mm; margin-bottom: 1mm; }
+#page2 .blank-rows { margin-bottom: 1.2mm; }
+#page2 .qd-table { margin-bottom: 1.5mm; }
+
+/* Outras características e Antecedentes: duas colunas lado a lado, 5 linhas empilhadas em cada */
+.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 9mm; margin-top: 2.6mm; }
+.duas-colunas .coluna-blank { min-width: 0; }
+.duas-colunas .p2-titulo { margin-top: 0; }
+.duas-colunas .blank-rows { margin-bottom: 0; }
+.duas-colunas .blank-row { min-width: 0; height: 6.2mm; }
+
+/* Armadura um pouco maior; Inventário logo abaixo */
+.armor-table td { height: 10.5mm; }
+.armor-table td input[type="text"] { font-size: 3.5mm; }
+
+/* Descrição de Qualidades e Defeitos (ícone "i" + caixinha) */
+.qd-nome-wrap { position: relative; min-width: 0; }
+.qd-nome-wrap input.qd-nome { width: 100%; padding-right: 4.6mm; }
+.qd-info { position: absolute; right: .2mm; bottom: .5mm; width: 3.7mm; height: 3.7mm; padding: 0; border-radius: 50%;
+  border: .25mm solid var(--c-text); background: transparent; color: var(--c-text); font: italic 700 2.6mm/1 var(--f-serif, serif); opacity: .4; cursor: pointer; }
+.qd-info:hover, .qd-info:focus-visible { opacity: 1; }
+.qd-info.tem { opacity: 1; background: var(--c-text); color: var(--c-bg); }
+.qd-pop { position: fixed; z-index: 200; background: var(--c-bg); color: var(--c-text); border: 1px solid var(--c-text); border-radius: 10px;
+  padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
+.qd-pop[hidden] { display: none; }
+.qd-pop-t { font-weight: 700; margin-bottom: 6px; }
+.qd-pop textarea { width: 100%; min-height: 110px; resize: vertical; box-sizing: border-box; background: transparent; color: var(--c-text);
+  border: 1px solid rgba(var(--c-ov), .4); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 14px; }
+.qd-pop-b { display: flex; justify-content: flex-end; margin-top: 6px; }
+.notes-qd-print { display: none; }
+@media print {
+  .notes-page.tem-desc { display: block !important; }
+  .notes-page .notes-qd-print { display: block; font-size: 3.4mm; line-height: 1.5; margin-top: 6mm; }
+  .notes-page:not(.tem-texto) .notes-print { display: none; }
+  .nqd-t { font-family: var(--f-display); font-weight: 700; font-size: 4.2mm; margin: 4mm 0 1.2mm; }
+  .nqd-i { margin-bottom: 1.2mm; }
+  html.sem-notas-pdf .notes-page { display: none !important; }
+}
+html.sem-notas-pdf .notes-page { display: none !important; }
+
+.box-dados .desc-field { min-width: 0; }
+.box-dados .desc-field input[type="text"] { flex: 1; min-width: 0; }
+
+/* ==========================================================================
+   INVENTÁRIO EM FORMA DE BOLSA (página 2)
+   Itens = placas brancas, igual às etiquetas EVASÃO/ARMADURA da página 1.
+   ========================================================================== */
+.bolsa { display: grid; grid-template-columns: 34mm minmax(0, 1fr); column-gap: 4mm; margin-top: 1mm; align-items: start; }
+.bolsa-img { position: relative; width: 34mm; height: 34mm; padding: 0; overflow: hidden; display: grid; place-items: center; cursor: pointer;
+  border: .3mm solid var(--c-text); border-radius: 3mm; background: rgba(var(--c-ov), .08); color: var(--c-text); }
+.bolsa-img .bolsa-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+.bolsa-img.has-photo .bolsa-foto { display: block; }
+.bolsa-img-txt { font-family: var(--f-display); font-size: 3.2mm; line-height: 1.2; text-align: center; opacity: .55; }
+.bolsa-img.has-photo .bolsa-img-txt { display: none; }
+.bolsa-dir { min-width: 0; }
+.bolsa-cab { display: flex; align-items: flex-end; gap: 3.5mm; margin-bottom: 2.4mm; }
+.bolsa-nome { flex: 1 1 auto; min-width: 0; background: transparent; border: 0; border-bottom: .25mm solid var(--c-text); border-radius: 0; color: var(--c-text);
+  font-family: var(--f-display); font-weight: 700; font-size: 4mm; padding: 0 0 .4mm; }
+.bolsa-cap, .bolsa-perso { flex: 0 0 auto; background: transparent; border: 0; border-bottom: .25mm solid var(--c-text); border-radius: 0; color: var(--c-text);
+  font-family: var(--f-display); font-size: 3.3mm; padding: 0 0 .4mm; -webkit-appearance: none; appearance: none; text-align: center; }
+.bolsa-cap option { background: var(--c-bg); color: var(--c-text); }
+.bolsa-perso { width: 11mm; }
+.bolsa-cont { flex: 0 0 auto; font-family: var(--f-display); font-weight: 700; font-size: 4mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bolsa-cont.cheia { color: var(--c-vida); }
+.bolsa-grade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 12.5mm; gap: 1.6mm; }
+.bolsa-vazio { padding: 0; border: .25mm solid rgba(var(--c-ov), .5); border-radius: 1.8mm; background: transparent; color: rgba(var(--c-ov), .4); font-size: 4.4mm; cursor: pointer; }
+.bolsa-vazio:hover { border-color: var(--c-text); color: var(--c-text); }
+.bolsa-item { min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: .3mm; padding: 1mm 2.2mm; text-align: left; cursor: pointer;
+  border: 0; border-radius: 1.8mm; background: var(--c-text); color: var(--c-bg); }
+.bolsa-item .b-nome { font-family: var(--f-display); font-weight: 700; font-size: 3.3mm; line-height: 1.1; text-transform: uppercase; letter-spacing: .03em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bolsa-item .b-info { font-size: 2.7mm; line-height: 1.1; opacity: .72; white-space: nowrap; }
+.bolsa-item.cont { background: rgba(var(--c-ov), .2); color: var(--c-text); }
+.bolsa-item.cont .b-nome { font-weight: 600; font-size: 2.9mm; opacity: .8; }
+.bolsa-item:hover, .bolsa-item:focus-visible { outline: .35mm solid var(--c-vida); outline-offset: .3mm; }
+.bolsa-item.excesso { color: var(--c-text); outline: .3mm dashed var(--c-vida); outline-offset: -.3mm;
+  background: repeating-linear-gradient(135deg, rgba(204, 0, 0, .55) 0 1.6mm, rgba(204, 0, 0, .22) 1.6mm 3.2mm); }
+.bolsa-aviso { display: none; margin-top: 1.6mm; text-align: right; font-size: 3.1mm; color: var(--c-vida); font-weight: 600; }
+.bolsa-aviso.on { display: block; }
+@media print {
+  .bolsa-vazio span { visibility: hidden; }
+  .bolsa-vazio { border-color: rgba(var(--c-ov), .6); }
+  .bolsa-item:hover { outline: 0; }
+}
+.bolsa-item, .bolsa-img, .bolsa-vazio { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* caixinha de edição do item */
+.bolsa-dlg { background: var(--c-bg); color: var(--c-text); border: 1px solid var(--c-text); border-radius: 12px; width: min(390px, 92vw); padding: 16px 18px; }
+.bolsa-dlg::backdrop { background: rgba(0, 0, 0, .65); }
+.bolsa-dlg h3 { margin: 0 0 4px; padding-bottom: 6px; text-align: center; font-family: var(--f-display); font-size: 17px; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid rgba(var(--c-ov), .5); }
+.bolsa-dlg label, .bolsa-dlg .b-rot { display: block; margin-top: 12px; font-family: var(--f-display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+.bolsa-dlg input[type="text"], .bolsa-dlg input[type="number"], .bolsa-dlg textarea { width: 100%; box-sizing: border-box; margin-top: 2px; background: transparent; color: var(--c-text);
+  border: 0; border-bottom: 1px solid var(--c-text); border-radius: 0; padding: 5px 0; font: 15px var(--f-body, 'Open Sans', sans-serif); text-transform: none; letter-spacing: 0; }
+.bolsa-dlg textarea { border: 1px solid rgba(var(--c-ov), .5); border-radius: 8px; padding: 6px 8px; resize: vertical; font-size: 14px; }
+.b-passo { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.b-passo button { width: 32px; height: 32px; border-radius: 50%; padding: 0; font-size: 19px; line-height: 1; }
+.b-passo output { min-width: 26px; text-align: center; font-family: var(--f-display); font-weight: 700; font-size: 22px; }
+.b-passo small { opacity: .7; font-size: 12px; }
+.b-passo small.passa { color: var(--c-vida); opacity: 1; font-weight: 600; }
+.bolsa-dlg button { border: 1px solid var(--c-text); background: transparent; color: var(--c-text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-family: var(--f-display); letter-spacing: .06em; }
+.bolsa-dlg button.ok { background: var(--c-text); color: var(--c-bg); font-weight: 700; }
+.b-botoes { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.b-grupo { display: flex; gap: 6px; }
+.bolsa-cab input.bolsa-nome, .bolsa-cab input.bolsa-perso, .bolsa-cab select.bolsa-cap { background: transparent; box-shadow: none; outline: 0; }
+.bolsa-cab input.bolsa-nome::placeholder { opacity: .4; font-weight: 400; }
+.bolsa-item .b-nome { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; letter-spacing: .02em; font-size: 3.1mm; }
+
+
+/* ---- Inventário por recipientes: abas, painéis e controles ---- */
+.inv-abas { display: flex; flex-wrap: wrap; gap: 1.6mm; margin: 0 0 2.6mm; }
+.inv-aba { display: inline-flex; align-items: baseline; gap: 1.8mm; padding: .7mm 2.8mm; border: .3mm solid var(--c-text); border-radius: 2mm;
+  background: transparent; color: var(--c-text); font-family: var(--f-display); font-weight: 700; font-size: 3.3mm; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.inv-aba .n { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .7; font-variant-numeric: tabular-nums; }
+.inv-aba.ativa { background: var(--c-text); color: var(--c-bg); }
+.inv-aba.ativa .n { opacity: .8; }
+.inv-aba.cheia .n { color: var(--c-vida); opacity: 1; font-weight: 700; }
+.inv-aba.nova { border-style: dashed; opacity: .65; }
+.inv-aba.nova:hover { opacity: 1; }
+.inv-aba:focus-visible { outline: .35mm solid var(--c-vida); outline-offset: .3mm; }
+.inv-painel { display: none; }
+.inv-painel.ativa { display: block; }
+.bolsa.bolsa-fixo { grid-template-columns: minmax(0, 1fr); }
+.bolsa-nome-fixo { flex: 1 1 auto; font-family: var(--f-display); font-weight: 700; font-size: 4mm; padding: 0 0 .4mm; border-bottom: .25mm solid var(--c-text); }
+.bolsa-ctl { display: flex; flex-direction: column; align-items: flex-start; gap: 1.2mm; margin-top: 1.8mm; font-size: 3mm; }
+.bolsa-link { background: none; border: 0; padding: 0; color: inherit; opacity: .65; text-decoration: underline; font-size: 2.8mm; text-align: left; cursor: pointer; }
+.bolsa-link:hover { opacity: 1; }
+.bolsa-cab input.bolsa-perso { width: 11mm; flex: 0 0 auto; text-align: center; }
+.bolsa-cab input.bolsa-nome { width: auto; }
+.bolsa-dlg select { width: 100%; box-sizing: border-box; margin-top: 4px; background: transparent; color: var(--c-text); border: 0; border-bottom: 1px solid rgba(var(--c-ov), .5);
+  border-radius: 0; padding: 5px 0; font: 14px var(--f-sans); }
+.bolsa-dlg select option { background: var(--c-bg); color: var(--c-text); }
+@media print {
+  /* No papel saem todos os recipientes, um abaixo do outro, mais compactos */
+  .inv-painel { display: block !important; break-inside: avoid; margin-bottom: 2.4mm; }
+  .inv-painel:last-child { margin-bottom: 0; }
+  .bolsa { grid-template-columns: 19mm minmax(0, 1fr); column-gap: 3mm; margin-top: 0; }
+  .bolsa.bolsa-fixo { grid-template-columns: minmax(0, 1fr); }
+  .bolsa-img { width: 19mm; height: 19mm; border-radius: 2mm; }
+  .bolsa-img-txt { font-size: 2.4mm; }
+  .bolsa-cab { margin-bottom: 1.4mm; }
+  .bolsa-nome, .bolsa-nome-fixo { font-size: 3.6mm; }
+  .bolsa-grade { grid-auto-rows: 10.5mm; gap: 1.2mm; }
+  .bolsa-item .b-nome { font-size: 2.8mm; }
+  .bolsa-item .b-info { font-size: 2.4mm; }
+  .bolsa-aviso { margin-top: .8mm; font-size: 2.8mm; }
+  .inv-apertado .inv-painel { margin-bottom: 1.6mm; }
+  .inv-apertado .bolsa { grid-template-columns: 14mm minmax(0, 1fr); }
+  .inv-apertado .bolsa.bolsa-fixo { grid-template-columns: minmax(0, 1fr); }
+  .inv-apertado .bolsa-img { width: 14mm; height: 14mm; }
+  .inv-apertado .bolsa-img-txt { display: none; }
+  .inv-apertado .bolsa-cab { margin-bottom: 1mm; }
+  .inv-apertado .bolsa-grade { grid-auto-rows: 7.2mm; gap: .8mm; }
+  .inv-apertado .bolsa-item { padding: .4mm 1.4mm; gap: 0; }
+  .inv-apertado .bolsa-item .b-nome { font-size: 2.6mm; -webkit-line-clamp: 1; }
+  .inv-apertado .bolsa-item .b-info { font-size: 2.2mm; }
+}
+.bolsa-rot { flex: 0 0 auto; align-self: flex-end; font-family: var(--f-display); font-size: 3mm; opacity: .65; padding-bottom: .4mm; }
+
+/* remover recipiente (só um x discreto), material dos espaços, info de Q/D e 2ª linha de armadura */
+.bolsa-x { flex: 0 0 auto; align-self: center; background: none; border: 0; padding: 0 .6mm; color: inherit; opacity: .28; font-size: 4.6mm; line-height: 1; cursor: pointer; }
+.bolsa-x:hover, .bolsa-x:focus-visible { opacity: 1; }
+.bolsa-x.confirmar { color: var(--c-vida); opacity: 1; font-size: 2.9mm; font-weight: 700; white-space: nowrap; }
+.bolsa-grade .bolsa-vazio { background: var(--slot, transparent); }
+.bolsa-mat { display: flex; align-items: center; gap: 1.6mm; margin-top: 2mm; }
+.bolsa-amostra { width: 4.2mm; height: 4.2mm; padding: 0; border-radius: 50%; border: .25mm solid rgba(var(--c-ov), .6); cursor: pointer; }
+.bolsa-amostra.nenhum { background: linear-gradient(135deg, transparent 46%, rgba(var(--c-ov), .7) 46% 54%, transparent 54%); }
+.bolsa-amostra.on { outline: .35mm solid var(--c-text); outline-offset: .35mm; }
+.bolsa-cor { width: 5mm; height: 4.2mm; padding: 0; border: .25mm solid rgba(var(--c-ov), .6); border-radius: 1mm; background: none; cursor: pointer; }
+.qd-row .qd-info { display: none; }
+.qd-row.com-nome .qd-info { display: block; }
+.armor-table td.c-vazio { background: transparent; }

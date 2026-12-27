@@ -223,3 +223,50 @@ body.mesa-pg { overflow: hidden; }
   .opcoes-nevoa input[type=range] { flex: 1; width: auto; }
   .opcoes-nevoa .bhc-btn { min-height: 38px; width: 100%; padding: 0 8px; font-size: 12px; }
 }
+
+.campo-link { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--borda, #333); background: #0b0b0b; color: #fff; font-size: 12px; margin: 6px 0 8px; }
+
+#dialogo .erro-txt, #dialogo p.erro-txt { color: var(--vermelho-vivo); font-weight: 600; }
+.pn-abas { overflow-x: auto; scrollbar-width: none; }
+.pn-abas::-webkit-scrollbar { display: none; }
+.pn-abas button { flex: 1 0 auto; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+.campo-link ~ .pn-botoes .bhc-btn { flex: 1 1 auto; white-space: normal; line-height: 1.15; }
+
+/* botões pequenos: quebram de linha em vez de estourar o painel; dentro de cartões não herdam o estilo da miniatura */
+.pn-botoes .bhc-btn.mini { flex: 1 1 auto; min-width: max-content; }
+.pn-item .bhc-btn.mini { width: auto; height: auto; min-height: 36px; background-size: auto; border-radius: 999px; flex: 1 1 auto; }
+
+/* seleção */
+.marquee { position: absolute; z-index: 30; border: 1px dashed #fff; background: rgba(204, 0, 0, .14); pointer-events: none; }
+.mesa-ferr button:disabled { opacity: .35; cursor: default; }
+.mesa-ferr button.on { background: var(--vermelho); color: #fff; }
+
+
+/* ---------- visão dos jogadores e modo foco ---------- */
+.vista-caixa { position: absolute; border: 2px dashed #CC0000; box-sizing: border-box; pointer-events: none; z-index: 50; box-shadow: 0 0 0 99999px rgba(0,0,0,.28); }
+.visao-travada #zMenos, .visao-travada #zMais, .visao-travada #zAjustar, .visao-travada #zTxt { display: none; }
+.visao-travada .mesa-tela, .visao-travada #tela { cursor: default; }
+.foco-sair { display: none; position: absolute; left: 12px; top: 12px; z-index: 40; background: rgba(0,0,0,.75); color: #fff; border: 1px solid #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.modo-foco .foco-sair { display: block; opacity: .6; }
+.modo-foco .foco-sair:hover { opacity: 1; }
+.modo-foco .mesa-top, .modo-foco .mesa-ferr, .modo-foco .mesa-painel, .modo-foco .cartao-sel { display: none !important; }
+.modo-foco .mesa-corpo { position: relative; }
+
+/* ---------- histórico de rolagens ---------- */
+.rl-item { border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #0a0a0a; }
+.rl-topo { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.rl-topo strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-hora { font-size: 11px; color: var(--muted); flex: none; }
+.rl-traits { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+.rl-dados { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rl-dado { min-width: 26px; height: 26px; padding: 0 4px; border-radius: 6px; border: 1px solid #444; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #aaa; }
+.rl-dado.suc { border-color: #fff; color: #fff; }
+.rl-dado.crit { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+.rl-eq { font-size: 12px; color: var(--muted); }
+.rl-res { margin-top: 6px; font-size: 13px; font-weight: 700; }
+
+/* ---------- token sem borda ---------- */
+.bn .cc.livre { border: 0; border-radius: 0; box-shadow: none; background-size: contain; background-repeat: no-repeat; background-color: transparent; filter: drop-shadow(0 2px 4px rgba(0,0,0,.65)); }
+.bn.sel .cc.livre { border: 0; box-shadow: none; outline: 2px dashed var(--vermelho); outline-offset: 3px; }
+.bn.oculto .cc.livre { border: 0; opacity: .6; outline: 2px dashed #fff; outline-offset: 3px; }
+#tkEstilo button { white-space: nowrap; }

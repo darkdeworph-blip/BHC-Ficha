@@ -187,21 +187,29 @@
           </div>
         </div>
 
-        <!-- Defesa e Deslocamento (agora abaixo das barras, conforme novo PDF) -->
-        <div class="stats-row">
-          <div class="defesa-block">
-            <h3 class="mini-heading">Defesa</h3>
-            <div class="shield-wrap">
-              <svg class="shield-icon" viewBox="0 0 100 112" aria-hidden="true">
-                <path d="M50 2 L94 18 V56 C94 84 74 100 50 110 C26 100 6 84 6 56 V18 Z"/>
+        <!-- Evasão, Armadura (Redução) e Durabilidade: tudo calculado a partir da faixa de Armadura da página 2 -->
+        <div class="stats-row combate-row">
+          <div class="escudo-bloco evasao-bloco" id="evasaoBloco" title="Evasão">
+            <div class="shield-wrap shield-evasao">
+              <svg class="shield-icon evasao-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M41,13.1 A38,38 0 1 0 59,13.1" stroke-width="3.2"/>
+                <path d="M42.65,19.9 A31,31 0 1 0 57.35,19.9" stroke-width="1.6"/>
               </svg>
-              <div class="defesa-value" data-key="defesa-valor" contenteditable="true" inputmode="numeric"></div>
+              <div class="escudo-valor" id="evasaoValor">0</div>
             </div>
+            <div class="escudo-rotulo">Evasão</div>
           </div>
-          <div class="deslocamento-block">
-            <h3 class="mini-heading">Deslocamento</h3>
-            <div class="deslocamento-box" data-key="deslocamento-valor" contenteditable="true"></div>
+          <div class="escudo-bloco armadura-bloco" id="armaduraBloco" title="Armadura (Redução de dano)">
+            <div class="shield-wrap">
+              <svg class="shield-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path class="sh-out" d="M41,13.7 L20,20 L20,52 C20,70 34,81 50,90 C66,81 80,70 80,52 L80,20 L59,13.7" stroke-width="3.2"/>
+                <path class="sh-in" d="M43,22.1 L27,27 L27,52 C27,66 38,75 50,82 C62,75 73,66 73,52 L73,27 L57,22.1" stroke-width="1.6"/>
+              </svg>
+              <div class="escudo-valor" id="armaduraValor">0</div>
+            </div>
+            <div class="escudo-rotulo">Armadura</div>
           </div>
+          <div class="durabilidade-grid" id="durabilidadeGrid" role="group" aria-label="Durabilidade da armadura"></div>
         </div>
       </div>
 
@@ -302,24 +310,58 @@
       </div>
     </div>
 
-    <h2 class="p2-titulo">Outras características</h2>
-    <div class="blank-rows cols3" id="outrasRows"></div>
-
-    <h2 class="p2-titulo">Antecedentes</h2>
-    <div class="blank-rows cols3" id="antecedentesRows"></div>
-
-    <h2 class="p2-titulo">Combate</h2>
-    <!-- A tabela de armas e a faixa de armadura são montadas pelo script aqui dentro -->
-    <div class="combat-wrap" id="weaponsGrid"></div>
-
-    <h2 class="p2-titulo">Description</h2>
-    <div class="description-fields cols3" id="descriptionFields"></div>
-
-    <div class="p2-notes">
-      <h2 class="p2-titulo">Anotações</h2>
-      <div class="notes-area" data-key="anotacoes" contenteditable="true"></div>
+    <div class="duas-colunas">
+      <div class="coluna-blank">
+        <h2 class="p2-titulo">Outras características</h2>
+        <div class="blank-rows" id="outrasRows"></div>
+      </div>
+      <div class="coluna-blank">
+        <h2 class="p2-titulo">Antecedentes</h2>
+        <div class="blank-rows" id="antecedentesRows"></div>
+      </div>
     </div>
 
+    <h2 class="p2-titulo">Combate</h2>
+    <!-- A tabela de armas é montada pelo script aqui dentro -->
+    <div class="combat-wrap" id="weaponsGrid"></div>
+
+    <div class="bloco-equip" id="blocoArmadura">
+      <h2 class="p2-titulo">Armadura</h2>
+      <div class="combat-wrap" id="armaduraGrid"></div>
+    </div>
+
+    <div class="bloco-equip" id="blocoInventario">
+      <h2 class="p2-titulo">Inventário</h2>
+      <div class="combat-wrap" id="inventarioGrid"></div>
+    </div>
+
+  </section>
+
+  <!-- ======================= PÁGINA 3 — PERSONAGEM (descrição e lore) ======================= -->
+  <section class="page" id="page3" aria-label="Ficha - Personagem">
+    <h2 class="p2-titulo">Personagem</h2>
+    <div class="pers-top">
+      <div class="pers-retrato-wrap">
+        <div class="pers-retrato-frame">
+          <button class="pers-retrato" id="portraitBtn-pers" type="button" aria-label="Enviar retrato grande do personagem">
+            <img class="portrait-img" id="portraitImg-pers" alt="">
+            <span class="pers-retrato-txt">Retrato</span>
+          </button>
+        </div>
+        <input class="portrait-input" id="portraitInput-pers" type="file" accept="image/*" hidden>
+      </div>
+      <div class="pers-dir">
+        <div class="box-txt box-dados"><span>Dados</span><div class="description-fields" id="descriptionFields"></div></div>
+        <label class="box-txt"><span>Aparência</span><textarea data-key="pers-aparencia" spellcheck="false" placeholder="O que os dados não dizem: marcas, cicatrizes, estilo de roupa, jeito de andar"></textarea></label>
+      </div>
+    </div>
+    <div class="pers-duas">
+      <label class="box-txt"><span>Personalidade</span><textarea data-key="pers-personalidade" spellcheck="false" placeholder="Como age, o que diz de si, manias"></textarea></label>
+      <label class="box-txt"><span>Motivações e medos</span><textarea data-key="pers-motivacoes" spellcheck="false" placeholder="O que quer, o que teme"></textarea></label>
+    </div>
+    <h2 class="p2-titulo">Aliados e rivais</h2>
+    <div class="combat-wrap" id="aliadosGrid"></div>
+    <label class="box-txt box-historia"><span>História</span><textarea data-key="pers-historia" spellcheck="false" aria-label="História" placeholder="De onde veio e o que o trouxe até aqui"></textarea></label>
   </section>
 
   <!-- ======================= ANOTAÇÕES (abre pelo +) ======================= -->
@@ -327,12 +369,47 @@
     <button class="notes-min no-print" id="notesMin" type="button" aria-label="Minimizar anotações">&minus;</button>
     <textarea id="notesText" class="notes-text" data-key="notas-livres" spellcheck="false" aria-label="Anotações"></textarea>
     <div class="notes-print" id="notesPrint" aria-hidden="true"></div>
+    <div class="notes-qd-print" id="notesQD" aria-hidden="true"></div>
   </section>
 
   <div class="notes-add-wrap no-print" id="notesAddWrap">
     <button class="notes-add" id="notesAdd" type="button" aria-label="Abrir página de anotações">+</button>
   </div>
 
+</div>
+
+<dialog class="bolsa-dlg no-print" id="bolsaDlg" aria-labelledby="bolsaDlgT">
+  <form id="bolsaForm" method="dialog">
+    <h3 id="bolsaDlgT">Item</h3>
+    <label>Nome<input id="bfNome" type="text" maxlength="60" placeholder="Ex.: Kit médico" autocomplete="off"></label>
+    <label>Quantidade<input id="bfQtd" type="number" min="1" max="999" value="1"></label>
+    <div class="b-rot">Espaços que ocupa</div>
+    <div class="b-passo">
+      <button type="button" id="bfMenos" aria-label="Menos um espaço">−</button>
+      <output id="bfEsp">1</output>
+      <button type="button" id="bfMais" aria-label="Mais um espaço">+</button>
+      <small id="bfLivres"></small>
+    </div>
+    <label>Guardado em<select id="bfOnde"></select></label>
+    <label>Descrição<textarea id="bfDesc" rows="3" placeholder="Opcional: o que faz, como se usa"></textarea></label>
+    <div class="b-botoes">
+      <div class="b-grupo">
+        <button type="button" id="bfApagar">Apagar</button>
+        <button type="button" id="bfEsq" title="Mover para trás na bolsa" aria-label="Mover para trás">←</button>
+        <button type="button" id="bfDir" title="Mover para frente na bolsa" aria-label="Mover para frente">→</button>
+      </div>
+      <div class="b-grupo">
+        <button type="button" id="bfCancelar">Cancelar</button>
+        <button type="submit" class="ok">Salvar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="qd-pop no-print" id="qdPop" role="dialog" aria-label="Descrição" hidden>
+  <div class="qd-pop-t" id="qdPopT"></div>
+  <textarea id="qdPopTxt" spellcheck="false" placeholder="O que isso faz no jogo"></textarea>
+  <div class="qd-pop-b"><button type="button" id="qdPopFechar">Fechar</button></div>
 </div>
 
 <!-- Integração com a Artemis (Discord). Sem Firebase configurado, a ficha funciona como antes. -->

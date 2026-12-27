@@ -250,7 +250,7 @@ const ArtemisOnline = {
       const dados = (info.dados || []).map((n) => Math.trunc(Number(n))).filter((n) => n >= 1 && n <= maximo).slice(0, 60);
       if (!dados.length) return;
       const traco = (t) => ({ nome: String(t.label || '').slice(0, 40), valor: Math.max(0, Math.trunc(Number(t.value)) || 0) });
-      await fb.addDoc(fb.collection(this.db, 'servidores', this.servidorId, 'rolagens_site'), {
+      const registro = {
         ficha: this.fichaId,
         // Clássico com outro dado vai como "classico-d20" (assim as regras do Firestore não mudam)
         modo: classico ? (lados === 12 ? 'classico' : 'classico-d' + lados) : 'narrativo',
@@ -259,7 +259,12 @@ const ArtemisOnline = {
         penalidade: Math.min(0, Math.trunc(Number(info.penalidade)) || 0),
         dados,
         criado_em: fb.serverTimestamp(),
-      });
+      };
+      // histórico mostrado na mesa (precisa das regras novas; se não tiver, só avisa no console)
+      const nomeFicha = String((this.ultimo && this.ultimo.nome) || '').slice(0, 60);
+      fb.addDoc(fb.collection(this.db, 'servidores', this.servidorId, 'mesa_rolagens'), { ...registro, nome: nomeFicha })
+        .catch((e) => console.warn('Histórico da mesa não atualizado (sem problema):', e));
+      await fb.addDoc(fb.collection(this.db, 'servidores', this.servidorId, 'rolagens_site'), registro);
     } catch (erro) {
       console.warn('Log da rolagem não enviado (sem problema):', erro);
     }

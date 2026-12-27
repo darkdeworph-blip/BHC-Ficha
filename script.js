@@ -42,8 +42,11 @@ const SKILLS = {
   'Conhecimentos': ['Academicos', 'Computação', 'Cosmologia', 'Enigmas', 'Esoterismo', 'Investigação', 'Direito', 'Medicina', 'Ocultismo', 'Politica', 'Ciência'],
 };
 
-const DESCRIPTION_FIELDS = ['Idade', 'Data de Nascimento', 'Cabelo', 'Olhos', 'Etnia', 'Nacionalidade', 'Altura', 'Peso', 'Sexo'];
-const ARMOR_LABELS = ['Tipo', 'Proteção', 'Penalidade', 'Descrição'];
+const DESCRIPTION_FIELDS = ['Idade', 'Altura', 'Data de Nascimento', 'Peso', 'Sexo', 'Cabelo', 'Nacionalidade', 'Olhos', 'Etnia'];
+/* Tipos de dano: a arma tem um e a armadura pode proteger de vários. Para mudar a lista, é só editar aqui. */
+const TIPOS_DANO = ['Cortante', 'Contundente', 'Perfurante', 'Balístico', 'Energia'];
+const LIMITE_EVASAO = 10;      // teto da Evasão final (base + ajuste + escudo - armadura)
+const MAX_DURABILIDADE = 12;   // quantidade de escudinhos na página 1
 
 const STATE_KEY = 'bhcFichaUniversal_v1';
 // Ficha aberta pela lista "Minhas fichas" (ficha.html?id=...): fica no IndexedDB, não no localStorage.
@@ -97,6 +100,7 @@ function createDots(key, max = 5) {
     // Clicar no último ponto preenchido esvazia aquele ponto; caso
     // contrário, preenche até o ponto clicado.
     setDotsValue(wrap, current === clicked ? clicked - 1 : clicked);
+    atualizarCombate();
     saveState();
   });
 
@@ -211,11 +215,11 @@ function buildSkillsGrid() {
 }
 
 /** Monta linhas em branco (Outras características / Antecedentes). */
-function buildBlankRows(containerId, count, keyPrefix) {
+function buildBlankRows(containerId, count, keyPrefix, base) {
   const container = document.getElementById(containerId);
   for (let i = 0; i < count; i++) {
     const row = document.createElement('div');
-    row.className = 'blank-row';
+    row.className = 'blank-row' + (base != null && i >= base ? ' so-completa' : '');
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -226,17 +230,32 @@ function buildBlankRows(containerId, count, keyPrefix) {
   }
 }
 
-/** Monta as linhas de Qualidades ou Defeitos (nome + tipo + custo). */
-function buildQDRows(containerId, keyPrefix, count) {
+/** Monta as linhas de Qualidades ou Defeitos (nome + tipo + custo + ícone de descrição). */
+function buildQDRows(containerId, keyPrefix, count, base) {
   const container = document.getElementById(containerId);
+  const rotulo = keyPrefix === 'qualidade' ? 'Qualidade' : 'Defeito';
   for (let i = 0; i < count; i++) {
     const row = document.createElement('div');
-    row.className = 'qd-row';
+    row.className = 'qd-row' + (base != null && i >= base ? ' so-completa' : '');
 
+    const nomeWrap = document.createElement('div');
+    nomeWrap.className = 'qd-nome-wrap';
     const nome = document.createElement('input');
     nome.type = 'text';
     nome.className = 'qd-nome';
     nome.dataset.key = `${keyPrefix}-${i}-nome`;
+    const info = document.createElement('button');
+    info.type = 'button';
+    info.className = 'qd-info no-print';
+    info.textContent = 'i';
+    info.title = `Descrição (${rotulo} ${i + 1})`;
+    info.setAttribute('aria-label', `Descrição da ${rotulo.toLowerCase()} ${i + 1}`);
+    const desc = document.createElement('input');
+    desc.type = 'text';
+    desc.hidden = true;
+    desc.dataset.key = `${keyPrefix}-${i}-desc`;
+    nomeWrap.append(nome, info);
+    nome.addEventListener('input', () => row.classList.toggle('com-nome', nome.value.trim() !== '' || desc.value.trim() !== ''));
 
     const tipo = document.createElement('input');
     tipo.type = 'text';
@@ -246,9 +265,108 @@ function buildQDRows(containerId, keyPrefix, count) {
     custo.type = 'text';
     custo.dataset.key = `${keyPrefix}-${i}-custo`;
 
-    row.append(nome, tipo, custo);
+    info.addEventListener('click', () => abrirQDPop(info, desc, nome, `${rotulo} ${i + 1}`));
+    [nome, tipo, custo].forEach((el) => el.addEventListener('input', atualizarQDInfo));
+    row.append(nomeWrap, tipo, custo, desc);
     container.appendChild(row);
   }
+}
+
+/* ---------- Descrição de cada Qualidade/Defeito: caixinha que abre pelo ícone "i" ---------- */
+let qdPopAbertoEm = 0;
+let qdPopAtual = null; // { info, desc, nome, rotulo }
+
+function abrirQDPop(info, desc, nome, rotulo) {
+  const pop = document.getElementById('qdPop');
+  const txt = document.getElementById('qdPopTxt');
+  qdPopAtual = { info, desc, nome, rotulo };
+  qdPopAbertoEm = Date.now();
+  document.getElementById('qdPopT').textContent = nome.value.trim() || rotulo;
+  txt.value = desc.value;
+  pop.hidden = false;
+  const r = info.getBoundingClientRect();
+  const w = Math.min(320, window.innerWidth - 16);
+  pop.style.width = w + 'px';
+  let left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+  let top = r.bottom + 6;
+  if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - pop.offsetHeight - 6);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  txt.focus();
+}
+
+function fecharQDPop() {
+  const pop = document.getElementById('qdPop');
+  if (pop) pop.hidden = true;
+  qdPopAtual = null;
+}
+
+function wireQDPop() {
+  const pop = document.getElementById('qdPop');
+  const txt = document.getElementById('qdPopTxt');
+  if (!pop) return;
+  txt.addEventListener('input', () => {
+    if (!qdPopAtual) return;
+    qdPopAtual.desc.value = txt.value;
+    qdPopAtual.desc.dispatchEvent(new Event('input', { bubbles: true }));
+    atualizarQDInfo();
+  });
+  document.getElementById('qdPopFechar').addEventListener('click', fecharQDPop);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) fecharQDPop(); });
+  document.addEventListener('mousedown', (e) => {
+    if (!pop.hidden && !pop.contains(e.target) && !(e.target.closest && e.target.closest('.qd-info'))) fecharQDPop();
+  });
+  window.addEventListener('scroll', () => { if (!pop.hidden && Date.now() - qdPopAbertoEm > 400) fecharQDPop(); }, { passive: true });
+}
+
+/** Marca os ícones "i" que já têm descrição e monta a lista que sai no fim das Anotações do PDF. */
+function atualizarQDInfo() {
+  const linhas = [];
+  [['qualidade', 'Qualidades'], ['defeito', 'Defeitos']].forEach(([prefixo, titulo]) => {
+    const itens = [];
+    document.querySelectorAll(`.qd-row input[data-key^="${prefixo}-"][data-key$="-desc"]`).forEach((desc) => {
+      const row = desc.closest('.qd-row');
+      const tem = desc.value.trim() !== '';
+      const info = row.querySelector('.qd-info');
+      if (info) info.classList.toggle('tem', tem);
+      row.classList.toggle('com-nome', tem || row.querySelector('.qd-nome').value.trim() !== '');
+      if (!tem) return;
+      const nome = row.querySelector('.qd-nome').value.trim() || '(sem nome)';
+      const tipo = row.querySelector(`input[data-key="${desc.dataset.key.replace('-desc', '-tipo')}"]`).value.trim();
+      const custo = row.querySelector(`input[data-key="${desc.dataset.key.replace('-desc', '-custo')}"]`).value.trim();
+      const extra = [tipo, custo && `custo ${custo}`].filter(Boolean).join(', ');
+      itens.push({ cab: nome + (extra ? ` (${extra})` : ''), txt: desc.value.trim() });
+    });
+    if (itens.length) linhas.push({ titulo, itens });
+  });
+  const recipientes = invLer();
+  recipientes.forEach((r) => {
+    const comDesc = r.it.filter((i) => i.d).map((i) => {
+      const extra = [i.q > 1 ? '×' + i.q : '', i.e > 1 ? i.e + ' espaços' : ''].filter(Boolean).join(', ');
+      return { cab: i.n + (extra ? ` (${extra})` : ''), txt: i.d };
+    });
+    if (comDesc.length) linhas.push({ titulo: 'Inventário' + (recipientes.length > 1 ? ' · ' + invNome(r) : ''), itens: comDesc });
+  });
+  const alvo = document.getElementById('notesQD');
+  const page = document.getElementById('notesPage');
+  if (alvo) {
+    alvo.textContent = '';
+    linhas.forEach(({ titulo, itens }) => {
+      const h = document.createElement('div');
+      h.className = 'nqd-t';
+      h.textContent = titulo;
+      alvo.appendChild(h);
+      itens.forEach(({ cab, txt }) => {
+        const p = document.createElement('div');
+        p.className = 'nqd-i';
+        const b = document.createElement('b');
+        b.textContent = cab + ': ';
+        p.append(b, document.createTextNode(txt));
+        alvo.appendChild(p);
+      });
+    });
+  }
+  if (page) page.classList.toggle('tem-desc', linhas.length > 0);
 }
 
 /** Monta um bloco de campos rotulados (usado em Armamento/Armadura/Description). */
@@ -272,10 +390,10 @@ function buildLabeledField(label, key, extraClass) {
  *  Colunas: Arma, Tipo, Atributo e Habilidade do acerto, Dano (ex.: 1d8), Alcance, Cadência, Pente + botões. */
 const QTD_ARMAS = 5;
 const COLUNAS_COMBATE = [
-  { k: 'arma', t: 'Arma', w: 17 },
-  { k: 'tipo', t: 'Tipo', w: 11 },
-  { k: 'atributo', t: 'Atributo', w: 14, sel: 'attribute' },
-  { k: 'habilidade', t: 'Habilidade', w: 15, sel: 'skill' },
+  { k: 'arma', t: 'Arma', w: 14.5 },
+  { k: 'tipo', t: 'Tipo', w: 14.5, sel: 'dano' },
+  { k: 'atributo', t: 'Atributo', w: 13, sel: 'attribute' },
+  { k: 'habilidade', t: 'Habilidade', w: 14, sel: 'skill' },
   { k: 'dano', t: 'Dano', w: 9 },
   { k: 'alcance', t: 'Alcance', w: 8 },
   { k: 'cadencia', t: 'Cad.', w: 7 },
@@ -324,8 +442,13 @@ function buildWeaponsAndArmor() {
         sel.className = 'weapon-select';
         sel.required = true;
         sel.dataset.key = `arma-${w}-${c.k}`;
-        sel.dataset.role = c.sel;
-        sel.setAttribute('aria-label', `${c.t} do acerto (arma ${w + 1})`);
+        if (c.sel === 'dano') {
+          sel.innerHTML = '<option value="">Tipo...</option>' + TIPOS_DANO.map((t) => `<option value="${t}">${t}</option>`).join('');
+          sel.setAttribute('aria-label', `Tipo de dano (arma ${w + 1})`);
+        } else {
+          sel.dataset.role = c.sel;
+          sel.setAttribute('aria-label', `${c.t} do acerto (arma ${w + 1})`);
+        }
         td.appendChild(sel);
       } else {
         const input = document.createElement('input');
@@ -357,19 +480,681 @@ function buildWeaponsAndArmor() {
   table.appendChild(tbody);
   wrap.appendChild(table);
 
-  // Armadura: uma faixa abaixo da tabela (mesmas chaves de antes)
-  const strip = document.createElement('div');
-  strip.className = 'armor-strip';
-  const rot = document.createElement('span');
-  rot.className = 'armor-label';
-  rot.textContent = 'Armadura';
-  strip.appendChild(rot);
-  ARMOR_LABELS.forEach((label) => {
-    strip.appendChild(buildLabeledField(label, `armadura-${slug(label)}`, 'weapon-field armor-f-' + slug(label)));
-  });
-  wrap.appendChild(strip);
+  document.getElementById('armaduraGrid').appendChild(buildArmorTable());
 
   preencherSelectsDeTracos();
+}
+
+/** Armadura da página 2: tabela no mesmo estilo do Combate, tudo texto livre.
+ *  Os números daqui (Redução, Durab., Pen., Aj. Evasão, Escudo) alimentam Evasão, Armadura e Durabilidade da página 1. */
+const COLUNAS_ARMADURA = [
+  { k: 'armadura-nome', t: 'Armadura', w: 14 },
+  { k: 'armadura-tipo', t: 'Protege de', w: 22 },
+  { k: 'armadura-descricao', t: 'Descrição', w: 17 },
+  { k: 'armadura-protecao', t: 'Red.', w: 7, num: true, dica: 'Redução: quanto cada golpe sofrido tira do dano' },
+  { k: 'armadura-durabilidade', t: 'Durab.', w: 8, num: true, dica: 'Pontos de Durabilidade (0 a ' + MAX_DURABILIDADE + '): cada golpe marca 1' },
+  { k: 'armadura-penalidade', t: 'Pen.', w: 7, num: true, dica: 'Penalidade na Evasão causada pela armadura' },
+  { k: 'evasao-ajuste', t: 'Aj. Ev.', w: 8, num: true, sinal: true, dica: 'Bônus ou penalidade na Evasão vindos de Qualidades, Defeitos e poderes (pode ser negativo)' },
+];
+
+function buildArmorTable() {
+  const table = document.createElement('table');
+  table.className = 'combat-table armor-table';
+  const cg = document.createElement('colgroup');
+  COLUNAS_ARMADURA.forEach((c) => { const col = document.createElement('col'); col.style.width = c.w + '%'; cg.appendChild(col); });
+  const colEsc = document.createElement('col'); colEsc.style.width = '8%'; cg.appendChild(colEsc);
+  const colAc = document.createElement('col'); colAc.style.width = '10%'; colAc.className = 'no-print'; cg.appendChild(colAc);
+  table.appendChild(cg);
+
+  const thead = document.createElement('thead');
+  const trh = document.createElement('tr');
+  COLUNAS_ARMADURA.forEach((c) => { const th = document.createElement('th'); th.textContent = c.t; if (c.dica) th.title = c.dica; trh.appendChild(th); });
+  const thEsc = document.createElement('th'); thEsc.textContent = 'Escudo'; thEsc.title = 'Usando escudo: +1 de Evasão'; trh.appendChild(thEsc);
+  const thAc = document.createElement('th'); thAc.className = 'no-print'; thAc.textContent = 'Reparo'; trh.appendChild(thAc);
+  thead.appendChild(trh);
+  table.appendChild(thead);
+
+  /** Campos de texto de uma linha da tabela; a 2ª linha usa chaves "armadura2-..." */
+  const campos = (tr, segunda) => {
+    COLUNAS_ARMADURA.forEach((c) => {
+      const td = document.createElement('td');
+      if (segunda && c.k === 'evasao-ajuste') { td.className = 'c-vazio'; tr.appendChild(td); return; }
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.key = segunda ? c.k.replace('armadura-', 'armadura2-') : c.k;
+      input.setAttribute('aria-label', c.t + (segunda ? ' (2ª peça)' : ''));
+      if (c.num) {
+        input.inputMode = c.sinal ? 'text' : 'numeric';
+        input.maxLength = 3;
+        input.classList.add('num-centro');
+        input.addEventListener('input', () => {
+          const limpo = c.sinal ? input.value.replace(/(?!^-)[^\d]/g, '').replace(/^(-?)0+(?=\d)/, '$1') : input.value.replace(/[^\d]/g, '');
+          if (limpo !== input.value) input.value = limpo;
+        });
+      }
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
+  };
+  const tr = document.createElement('tr');
+  campos(tr, false);
+
+  const tdEsc = document.createElement('td');
+  tdEsc.className = 'c-escudo';
+  const escudo = document.createElement('button');
+  escudo.type = 'button';
+  escudo.className = 'chip chip-escudo';
+  escudo.id = 'chipEscudo';
+  escudo.textContent = '+1';
+  escudo.title = 'Usando escudo: +1 de Evasão';
+  escudo.setAttribute('aria-pressed', 'false');
+  const escHid = document.createElement('input');
+  escHid.type = 'text'; escHid.hidden = true; escHid.dataset.key = 'armadura-escudo';
+  escudo.addEventListener('click', () => {
+    escHid.value = escHid.value === '1' ? '' : '1';
+    escHid.dispatchEvent(new Event('input', { bubbles: true }));
+    atualizarCombate();
+  });
+  tdEsc.append(escudo, escHid);
+  tr.appendChild(tdEsc);
+
+  const tdAc = document.createElement('td');
+  tdAc.className = 'no-print c-acoes';
+  const rep = document.createElement('button');
+  rep.type = 'button';
+  rep.className = 'weapon-roll-btn';
+  rep.id = 'btnReparar';
+  rep.textContent = 'Reparar';
+  rep.title = 'Limpa todos os pontos de Durabilidade marcados';
+  rep.addEventListener('click', () => {
+    if (numeroDoCampo('armadura-marcas') === 0) return;
+    if (!window.confirm('Reparar a armadura? Todos os pontos de Durabilidade marcados serão limpos.')) return;
+    definirCampo('armadura-marcas', '');
+    atualizarCombate();
+  });
+  const wrapAc = document.createElement('div');
+  wrapAc.className = 'weapon-acoes';
+  wrapAc.appendChild(rep);
+  tdAc.appendChild(wrapAc);
+  const marcasHid = document.createElement('input');
+  marcasHid.type = 'text'; marcasHid.hidden = true; marcasHid.dataset.key = 'armadura-marcas';
+  tdAc.appendChild(marcasHid);
+  tr.appendChild(tdAc);
+
+  const tr2 = document.createElement('tr');
+  campos(tr2, true);
+  const tdV1 = document.createElement('td'); tdV1.className = 'c-vazio';
+  const tdV2 = document.createElement('td'); tdV2.className = 'c-vazio no-print';
+  tr2.append(tdV1, tdV2);
+
+  const tbody = document.createElement('tbody');
+  tbody.append(tr, tr2);
+  table.appendChild(tbody);
+  return table;
+}
+
+/* ==========================================================================
+   INVENTÁRIO POR RECIPIENTES
+   Cada recipiente (bolsos, mochila, maleta...) tem os próprios espaços, nome,
+   tamanho e imagem. Os bolsos já vêm na ficha e não se apagam. Cada item ocupa
+   N espaços e aparece como uma placa que atravessa as casas da grade. Tudo fica
+   num único campo escondido (JSON) e salva junto com a ficha. Na tela só a aba
+   aberta aparece; no papel saem todos os recipientes, um abaixo do outro.
+   ========================================================================== */
+const BOLSA_COLS = 6;
+const BOLSA_TAMANHOS = [['4', 'Compacta · 4'], ['6', 'Pequena · 6'], ['10', 'Média · 10'], ['14', 'Grande · 14'], ['20', 'Ampla · 20'], ['p', 'Personalizada']];
+const INV_MAX = 5;
+/** Materiais para pintar o fundo dos espaços (nome, cor). O primeiro é "sem cor". */
+const INV_MATERIAIS = [['Sem cor', ''], ['Couro', '#7a4a24'], ['Lona', '#55663a'], ['Tecido azul', '#2f4f7a'], ['Nylon', '#4b4f55'], ['Metal', '#8a929c'], ['Vinho', '#7a2a2f'], ['Madeira', '#a07a45'], ['Areia', '#b8aa86']];
+const BOLSOS_ID = 'bolsos';
+let invAtivo = null;
+let invConfirmaTimer = null;
+let bolsaEditando = -1;
+let bolsaOrigem = null;
+let bolsaEsp = 1;
+
+function bolsaEl(id) { return document.getElementById(id); }
+
+function invPadrao() {
+  return [
+    { id: BOLSOS_ID, n: 'Bolsos', c: 3, p: false, k: '', img: '', it: [] },
+    { id: 'm1', n: 'Mochila', c: 10, p: false, k: '', img: '', it: [] },
+  ];
+}
+
+function invItem(i) {
+  return {
+    n: String(i.n).slice(0, 60),
+    q: Math.max(1, parseInt(i.q, 10) || 1),
+    e: Math.min(60, Math.max(1, parseInt(i.e, 10) || 1)),
+    d: typeof i.d === 'string' ? i.d : '',
+  };
+}
+
+/** Lê e limpa a lista de recipientes guardada no campo escondido. */
+function invLer() {
+  const campo = bolsaEl('invBolsas');
+  if (!campo || !campo.value) return invPadrao();
+  let v;
+  try { v = JSON.parse(campo.value); } catch (_) { return invPadrao(); }
+  if (!Array.isArray(v)) return invPadrao();
+  const vistos = new Set();
+  const lista = [];
+  v.forEach((r) => {
+    if (!r || typeof r !== 'object') return;
+    const id = typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,20}$/.test(r.id) ? r.id : '';
+    if (!id || vistos.has(id)) return;
+    vistos.add(id);
+    const fixo = id === BOLSOS_ID;
+    lista.push({
+      id,
+      n: fixo ? 'Bolsos' : String(r.n || '').slice(0, 40),
+      c: Math.min(fixo ? 10 : 60, Math.max(1, parseInt(r.c, 10) || (fixo ? 3 : 10))),
+      p: !fixo && !!r.p,
+      k: typeof r.k === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.k) ? r.k : '',
+      img: !fixo && typeof r.img === 'string' && r.img.indexOf('data:image/') === 0 ? r.img : '',
+      it: Array.isArray(r.it) ? r.it.filter((i) => i && typeof i.n === 'string').map(invItem) : [],
+    });
+  });
+  const iB = lista.findIndex((r) => r.id === BOLSOS_ID);
+  if (iB > 0) lista.unshift(lista.splice(iB, 1)[0]);
+  if (iB < 0) lista.unshift(invPadrao()[0]);
+  return lista.slice(0, INV_MAX);
+}
+
+/** Aplica uma mudança num recipiente, grava no campo escondido e (por padrão) redesenha. */
+function invEditar(id, fn, redesenhar = true) {
+  const campo = bolsaEl('invBolsas');
+  if (!campo) return;
+  const lista = invLer();
+  const r = lista.find((x) => x.id === id);
+  if (!r) return;
+  fn(r, lista);
+  campo.value = JSON.stringify(lista);
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  if (redesenhar) renderBolsa();
+}
+
+const invNome = (r) => r.n || (r.id === BOLSOS_ID ? 'Bolsos' : 'Recipiente');
+const invUsados = (r) => r.it.reduce((s, i) => s + i.e, 0);
+const invTamanhoPadrao = (r) => !r.p && BOLSA_TAMANHOS.some(([v]) => v !== 'p' && parseInt(v, 10) === r.c);
+
+function buildBolsa() {
+  const wrap = bolsaEl('inventarioGrid');
+  if (!wrap) return;
+  wrap.classList.remove('combat-wrap');
+  wrap.innerHTML = `
+    <div class="inv-abas no-print" id="invAbas" role="tablist" aria-label="Recipientes do inventário"></div>
+    <div class="inv-paineis" id="invPaineis"></div>
+    <input type="text" id="invBolsas" data-key="inv-bolsas" hidden>`;
+  wireBolsaDialogo();
+  renderBolsa();
+}
+
+function invCriarAba(r, lista) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.id = r.id;
+  b.setAttribute('role', 'tab');
+  const usados = invUsados(r);
+  const ativa = r.id === invAtivo;
+  b.setAttribute('aria-selected', ativa ? 'true' : 'false');
+  b.className = 'inv-aba' + (ativa ? ' ativa' : '') + (usados > r.c ? ' cheia' : '');
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = invNome(r);
+  const n = document.createElement('span');
+  n.className = 'n';
+  n.textContent = `${usados}/${r.c}`;
+  b.append(t, n);
+  b.addEventListener('click', () => { invAtivo = r.id; renderBolsa(); });
+  return b;
+}
+
+function invCriarPainel(r) {
+  const fixo = r.id === BOLSOS_ID;
+  const usados = invUsados(r);
+  const painel = document.createElement('div');
+  painel.className = 'inv-painel' + (r.id === invAtivo ? ' ativa' : '');
+  painel.dataset.id = r.id;
+  const opcoes = BOLSA_TAMANHOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  painel.innerHTML = `
+    <div class="bolsa${fixo ? ' bolsa-fixo' : ''}">
+      ${fixo ? '' : `
+      <div class="bolsa-lado">
+        <button class="bolsa-img" type="button" aria-label="Enviar imagem do recipiente">
+          <img class="bolsa-foto" alt="">
+          <span class="bolsa-img-txt">Imagem<br>do recipiente</span>
+        </button>
+        <input class="bolsa-arquivo" type="file" accept="image/*" hidden>
+        <div class="bolsa-ctl no-print">
+          <button type="button" class="bolsa-link bolsa-tirar-img">Tirar imagem</button>
+        </div>
+      </div>`}
+      <div class="bolsa-dir">
+        <div class="bolsa-cab">
+          ${fixo
+            ? '<span class="bolsa-nome bolsa-nome-fixo">Bolsos</span>'
+            : `<input type="text" class="bolsa-nome" data-inv-foco="nome" placeholder="Nome (maleta, caixa, mochila...)" aria-label="Nome do recipiente" maxlength="40">`}
+          ${fixo ? '' : `<select class="bolsa-cap" aria-label="Tamanho do recipiente">${opcoes}</select>`}
+          ${fixo ? '<span class="bolsa-rot">espaços</span>' : ''}
+          <input type="text" class="bolsa-perso" data-inv-foco="cap" inputmode="numeric" aria-label="${fixo ? 'Espaços dos bolsos' : 'Espaços do recipiente personalizado'}">
+          <span class="bolsa-cont"></span>
+          ${fixo ? '' : '<button type="button" class="bolsa-x no-print" title="Remover recipiente" aria-label="Remover recipiente">×</button>'}
+        </div>
+        <div class="bolsa-grade"></div>
+        <div class="bolsa-aviso"></div>
+        <div class="bolsa-mat no-print"><span class="bolsa-rot">Material</span></div>
+      </div>
+    </div>`;
+
+  const q = (s) => painel.querySelector(s);
+  // cabeçalho
+  const perso = q('.bolsa-perso');
+  perso.value = r.c;
+  if (!fixo) {
+    q('.bolsa-nome').value = r.n;
+    const sel = q('.bolsa-cap');
+    sel.value = invTamanhoPadrao(r) ? String(r.c) : 'p';
+    perso.style.display = sel.value === 'p' ? '' : 'none';
+    q('.bolsa-nome').addEventListener('input', (e) => {
+      const valor = e.target.value;
+      invEditar(r.id, (x) => { x.n = valor.slice(0, 40); }, false);
+      const aba = bolsaEl('invAbas') && bolsaEl('invAbas').querySelector(`.inv-aba[data-id="${r.id}"] .t`);
+      if (aba) aba.textContent = valor.trim() || 'Recipiente';
+    });
+    sel.addEventListener('change', () => {
+      invEditar(r.id, (x) => {
+        if (sel.value === 'p') x.p = true;
+        else { x.p = false; x.c = parseInt(sel.value, 10) || x.c; }
+      });
+    });
+  }
+  perso.addEventListener('input', () => {
+    const n = Math.min(fixo ? 10 : 60, Math.max(1, parseInt(perso.value, 10) || 1));
+    invEditar(r.id, (x) => { x.c = n; if (!fixo) x.p = true; });
+  });
+
+  // lado esquerdo (imagem e controles)
+  if (!fixo) {
+    const btn = q('.bolsa-img');
+    const foto = q('.bolsa-foto');
+    const arq = q('.bolsa-arquivo');
+    if (r.img) { foto.src = r.img; btn.classList.add('has-photo'); }
+    btn.addEventListener('click', () => arq.click());
+    arq.addEventListener('change', () => {
+      const file = arq.files && arq.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const tmp = new Image();
+        tmp.onload = () => invEditar(r.id, (x) => { x.img = resizeImageToDataUrl(tmp, 360); });
+        tmp.onerror = () => { q('.bolsa-img-txt').textContent = 'Não foi possível ler a imagem'; };
+        tmp.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      arq.value = '';
+    });
+    const tirar = q('.bolsa-tirar-img');
+    tirar.style.display = r.img ? '' : 'none';
+    tirar.addEventListener('click', () => invEditar(r.id, (x) => { x.img = ''; }));
+    const rem = q('.bolsa-x');
+    rem.addEventListener('click', () => {
+      const n = r.it.length;
+      if (n && !rem.classList.contains('confirmar')) {
+        rem.classList.add('confirmar');
+        rem.textContent = `apagar ${n} ${n === 1 ? 'item' : 'itens'}?`;
+        clearTimeout(invConfirmaTimer);
+        invConfirmaTimer = setTimeout(() => {
+          rem.classList.remove('confirmar');
+          rem.textContent = '×';
+        }, 4000);
+        return;
+      }
+      clearTimeout(invConfirmaTimer);
+      invEditar(r.id, (x, lista) => { lista.splice(lista.indexOf(x), 1); });
+    });
+  }
+
+  // material: cor de fundo dos espaços vazios, para lembrar do que é feito o recipiente
+  const grade = q('.bolsa-grade');
+  if (r.k) grade.style.setProperty('--slot', r.k);
+  const mat = q('.bolsa-mat');
+  INV_MATERIAIS.forEach(([nome, cor]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bolsa-amostra' + (cor === r.k ? ' on' : '') + (cor ? '' : ' nenhum');
+    if (cor) b.style.background = cor;
+    b.title = nome;
+    b.setAttribute('aria-label', 'Material: ' + nome);
+    b.addEventListener('click', () => invEditar(r.id, (x) => { x.k = cor; }));
+    mat.appendChild(b);
+  });
+  const livre = document.createElement('input');
+  livre.type = 'color';
+  livre.className = 'bolsa-cor';
+  livre.value = r.k || '#555555';
+  livre.title = 'Outra cor';
+  livre.setAttribute('aria-label', 'Outra cor');
+  livre.addEventListener('input', () => grade.style.setProperty('--slot', livre.value));
+  livre.addEventListener('change', () => invEditar(r.id, (x) => { x.k = livre.value; }));
+  mat.appendChild(livre);
+
+  // grade: casas seguidas do mesmo item viram uma placa só
+  const max = r.c;
+  const casas = [];
+  r.it.forEach((it, i) => { for (let k = 0; k < it.e; k++) casas.push(i); });
+  while (casas.length < max) casas.push(-1);
+  let n = 0;
+  while (n < casas.length) {
+    const idx = casas[n];
+    if (idx < 0) {
+      const v = document.createElement('button');
+      v.type = 'button';
+      v.className = 'bolsa-vazio';
+      v.setAttribute('aria-label', 'Adicionar item');
+      v.innerHTML = '<span>+</span>';
+      v.addEventListener('click', () => abrirBolsaDialogo(r.id, -1));
+      grade.appendChild(v);
+      n++;
+      continue;
+    }
+    let len = 1;
+    while (n + len < casas.length && casas[n + len] === idx && (n + len) % BOLSA_COLS !== 0 && n + len !== max) len++;
+    const it = r.it[idx];
+    const comeco = n === 0 || casas[n - 1] !== idx;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bolsa-item' + (comeco ? '' : ' cont') + (n >= max ? ' excesso' : '');
+    b.style.gridColumn = `span ${len}`;
+    b.title = it.n + (it.d ? ' — ' + it.d : '');
+    const nome = document.createElement('span');
+    nome.className = 'b-nome';
+    nome.textContent = (comeco ? '' : '↳ ') + it.n;
+    b.appendChild(nome);
+    const info = [it.q > 1 ? '×' + it.q : '', comeco && it.e > 1 ? it.e + ' espaços' : ''].filter(Boolean).join(' · ');
+    if (info) {
+      const inf = document.createElement('span');
+      inf.className = 'b-info';
+      inf.textContent = info;
+      b.appendChild(inf);
+    }
+    b.addEventListener('click', () => abrirBolsaDialogo(r.id, idx));
+    grade.appendChild(b);
+    n += len;
+  }
+
+  const cont = q('.bolsa-cont');
+  cont.textContent = `${usados} / ${max}`;
+  cont.classList.toggle('cheia', usados > max);
+  const aviso = q('.bolsa-aviso');
+  aviso.textContent = fixo ? 'Bolsos cheios demais: algo pode cair' : 'Sobrecarregado: −1 de Evasão';
+  aviso.classList.toggle('on', usados > max);
+  return painel;
+}
+
+function renderBolsa() {
+  const abas = bolsaEl('invAbas');
+  const paineis = bolsaEl('invPaineis');
+  if (!abas || !paineis) return;
+  const lista = invLer();
+  if (!lista.some((r) => r.id === invAtivo)) invAtivo = (lista.find((r) => r.id !== BOLSOS_ID) || lista[0]).id;
+
+  // guarda o foco (para não perder o cursor ao digitar o número de espaços)
+  const foco = document.activeElement;
+  let marca = null;
+  if (foco && foco.dataset && foco.dataset.invFoco && paineis.contains(foco)) {
+    marca = { id: foco.closest('.inv-painel').dataset.id, k: foco.dataset.invFoco, s: foco.selectionStart, e: foco.selectionEnd };
+  }
+
+  // no papel todos os recipientes saem empilhados: se não couberem, a grade fica mais apertada
+  let alturaMm = 9;
+  lista.forEach((r) => {
+    const linhas = Math.max(1, Math.ceil(Math.max(r.c, invUsados(r)) / BOLSA_COLS));
+    alturaMm += Math.max(5 + linhas * 11.7, r.id === BOLSOS_ID ? 0 : 19) + 2.4;
+  });
+  bolsaEl('inventarioGrid').classList.toggle('inv-apertado', alturaMm > 104);
+
+  abas.textContent = '';
+  paineis.textContent = '';
+  lista.forEach((r) => {
+    abas.appendChild(invCriarAba(r, lista));
+    paineis.appendChild(invCriarPainel(r));
+  });
+  if (lista.length < INV_MAX) {
+    const nova = document.createElement('button');
+    nova.type = 'button';
+    nova.className = 'inv-aba nova';
+    nova.textContent = '+ Recipiente';
+    nova.addEventListener('click', () => {
+      const id = 'm' + (1 + Math.max(0, ...lista.map((r) => parseInt(String(r.id).slice(1), 10) || 0)));
+      invEditar(BOLSOS_ID, (x, l) => { l.push({ id, n: '', c: 6, p: false, k: '', img: '', it: [] }); }, false);
+      invAtivo = id;
+      renderBolsa();
+      const nm = document.querySelector(`.inv-painel[data-id="${id}"] .bolsa-nome`);
+      if (nm) nm.focus();
+    });
+    abas.appendChild(nova);
+  }
+
+  if (marca) {
+    const alvo = paineis.querySelector(`.inv-painel[data-id="${marca.id}"] [data-inv-foco="${marca.k}"]`);
+    if (alvo) {
+      alvo.focus();
+      try { alvo.setSelectionRange(marca.s, marca.e); } catch (_) { /* campo sem seleção */ }
+    }
+  }
+  atualizarQDInfo();
+}
+
+function atualizarEspacosDialogo() {
+  bolsaEl('bfEsp').textContent = bolsaEsp;
+  const lista = invLer();
+  const dest = lista.find((x) => x.id === bolsaEl('bfOnde').value) || lista[0];
+  let usados = invUsados(dest);
+  if (bolsaEditando >= 0 && dest.id === bolsaOrigem && dest.it[bolsaEditando]) usados -= dest.it[bolsaEditando].e;
+  const livre = dest.c - usados - bolsaEsp;
+  bolsaEl('bfLivres').textContent = livre >= 0 ? `${livre} livre${livre === 1 ? '' : 's'} depois` : `passa ${-livre} do limite`;
+  bolsaEl('bfLivres').classList.toggle('passa', livre < 0);
+}
+
+function abrirBolsaDialogo(id, i) {
+  const dlg = bolsaEl('bolsaDlg');
+  if (!dlg || typeof dlg.showModal !== 'function') return;
+  const lista = invLer();
+  const r = lista.find((x) => x.id === id);
+  if (!r) return;
+  bolsaOrigem = id;
+  bolsaEditando = i;
+  const it = r.it[i] || { n: '', q: 1, e: 1, d: '' };
+  bolsaEl('bolsaDlgT').textContent = i >= 0 ? 'Editar item' : 'Novo item';
+  bolsaEl('bfNome').value = it.n;
+  bolsaEl('bfQtd').value = it.q;
+  bolsaEl('bfDesc').value = it.d;
+  bolsaEsp = it.e;
+  const sel = bolsaEl('bfOnde');
+  sel.textContent = '';
+  lista.forEach((x) => {
+    const o = document.createElement('option');
+    o.value = x.id;
+    o.textContent = invNome(x);
+    sel.appendChild(o);
+  });
+  sel.value = id;
+  sel.closest('label').style.display = lista.length > 1 ? '' : 'none';
+  bolsaEl('bfApagar').style.visibility = i >= 0 ? 'visible' : 'hidden';
+  bolsaEl('bfEsq').style.visibility = bolsaEl('bfDir').style.visibility = i >= 0 ? 'visible' : 'hidden';
+  atualizarEspacosDialogo();
+  dlg.showModal();
+  bolsaEl('bfNome').focus();
+}
+
+function wireBolsaDialogo() {
+  const dlg = bolsaEl('bolsaDlg');
+  if (!dlg || dlg.dataset.pronto) return;
+  dlg.dataset.pronto = '1';
+  bolsaEl('bfMenos').addEventListener('click', () => { if (bolsaEsp > 1) { bolsaEsp--; atualizarEspacosDialogo(); } });
+  bolsaEl('bfMais').addEventListener('click', () => { if (bolsaEsp < 60) { bolsaEsp++; atualizarEspacosDialogo(); } });
+  bolsaEl('bfOnde').addEventListener('change', atualizarEspacosDialogo);
+  bolsaEl('bfCancelar').addEventListener('click', () => dlg.close());
+  bolsaEl('bfApagar').addEventListener('click', () => {
+    const i = bolsaEditando;
+    dlg.close();
+    if (i >= 0) invEditar(bolsaOrigem, (r) => { r.it.splice(i, 1); });
+  });
+  const mover = (d) => {
+    const i = bolsaEditando;
+    const j = i + d;
+    if (i < 0) return;
+    invEditar(bolsaOrigem, (r) => {
+      if (j < 0 || j >= r.it.length) return;
+      [r.it[i], r.it[j]] = [r.it[j], r.it[i]];
+      bolsaEditando = j;
+    });
+  };
+  bolsaEl('bfEsq').addEventListener('click', () => mover(-1));
+  bolsaEl('bfDir').addEventListener('click', () => mover(1));
+  bolsaEl('bolsaForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    let nome = bolsaEl('bfNome').value.trim();
+    if (!nome && bolsaEditando < 0) { dlg.close(); return; }
+    if (!nome) nome = 'Item';
+    const it = {
+      n: nome,
+      q: Math.max(1, parseInt(bolsaEl('bfQtd').value, 10) || 1),
+      e: bolsaEsp,
+      d: bolsaEl('bfDesc').value.trim(),
+    };
+    const i = bolsaEditando;
+    const destId = bolsaEl('bfOnde').value;
+    dlg.close();
+    invEditar(bolsaOrigem, (orig, lista) => {
+      const dest = lista.find((x) => x.id === destId) || orig;
+      if (i >= 0) {
+        if (dest === orig) orig.it[i] = it;
+        else { orig.it.splice(i, 1); dest.it.push(it); }
+      } else dest.it.push(it);
+    });
+  });
+  // clicar no fundo escuro fecha
+  dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) dlg.close(); });
+}
+
+/**
+ * Fichas antigas: (1) o inventário era uma tabela (inv-N-item/qtd/obs);
+ * (2) depois uma bolsa só (bolsa-itens, bolsa-nome, bolsa-cap, imagem).
+ * Tudo vira a lista de recipientes: Bolsos vazios + a bolsa antiga como Mochila.
+ */
+function migrarInventarioAntigo(state) {
+  const f = state && state.fields;
+  if (!f || f['inv-bolsas']) return;
+  if (!f['bolsa-itens']) {
+    const itens = [];
+    for (let n = 0; n < 14; n++) {
+      const nome = String(f[`inv-${n}-item`] || '').trim();
+      if (!nome) continue;
+      itens.push({ n: nome.slice(0, 60), q: Math.max(1, parseInt(f[`inv-${n}-qtd`], 10) || 1), e: 1, d: String(f[`inv-${n}-obs`] || '').trim() });
+    }
+    if (itens.length) f['bolsa-itens'] = JSON.stringify(itens);
+  }
+  const fotos = (state.portraits = state.portraits || {});
+  const antiga = f['bolsa-itens'] || f['bolsa-nome'] || f['bolsa-cap'] || f['bolsa-cap-perso'] || fotos['portraitImg-bolsa'];
+  if (!antiga) return;
+  let itens = [];
+  try { const v = JSON.parse(f['bolsa-itens'] || '[]'); if (Array.isArray(v)) itens = v.filter((i) => i && typeof i.n === 'string').map(invItem); } catch (_) { /* campo ilegível */ }
+  const perso = f['bolsa-cap'] === 'p';
+  const cap = perso ? Math.min(60, Math.max(1, parseInt(f['bolsa-cap-perso'], 10) || 1)) : (parseInt(f['bolsa-cap'], 10) || 10);
+  const mochila = {
+    id: 'm1',
+    n: String(f['bolsa-nome'] || '').trim().slice(0, 40) || 'Mochila',
+    c: cap,
+    p: perso,
+    k: '',
+    img: typeof fotos['portraitImg-bolsa'] === 'string' ? fotos['portraitImg-bolsa'] : '',
+    it: itens,
+  };
+  f['inv-bolsas'] = JSON.stringify([invPadrao()[0], mochila]);
+  delete fotos['portraitImg-bolsa'];
+}
+
+/* ---------- Evasão, Armadura e Durabilidade (página 1 lê os números da página 2) ---------- */
+function campoDe(key) { return document.querySelector(`input[data-key="${key}"]`); }
+function numeroDoCampo(key) {
+  const el = campoDe(key);
+  const n = parseInt(el && el.value, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+function definirCampo(key, valor) {
+  const el = campoDe(key);
+  if (!el) return;
+  el.value = valor;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+/** Evasão base = metade da soma de Destreza e Percepção, arredondada para cima. */
+function evasaoBase() {
+  const des = valorDoAtributo('destreza');
+  const per = valorDoAtributo('percep');
+  return { des, per, base: Math.ceil((des.value + per.value) / 2) };
+}
+
+function montarDurabilidade() {
+  const grade = document.getElementById('durabilidadeGrid');
+  if (!grade || grade.children.length) return;
+  for (let i = 1; i <= MAX_DURABILIDADE; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mini-escudo';
+    b.dataset.i = String(i);
+    b.innerHTML = '<svg viewBox="0 0 100 112" aria-hidden="true"><path d="M50 4 L92 19 V56 C92 83 73 98 50 108 C27 98 8 83 8 56 V19 Z"/><path class="mini-x" d="M30 38 L70 82 M70 38 L30 82"/></svg>';
+    b.addEventListener('click', () => {
+      const dur = Math.min(MAX_DURABILIDADE, Math.max(0, numeroDoCampo('armadura-durabilidade')));
+      if (i > dur) return;
+      const marcas = Math.min(dur, Math.max(0, numeroDoCampo('armadura-marcas')));
+      definirCampo('armadura-marcas', String(i <= marcas ? i - 1 : i));
+      atualizarCombate();
+    });
+    grade.appendChild(b);
+  }
+}
+
+/** Recalcula Evasão, Redução e os escudinhos de Durabilidade. Chamada a cada edição e ao carregar a ficha. */
+function atualizarCombate() {
+  const evEl = document.getElementById('evasaoValor');
+  if (!evEl) return;
+  const { des, per, base } = evasaoBase();
+  const escudo = (campoDe('armadura-escudo') || {}).value === '1' ? 1 : 0;
+  const ajuste = numeroDoCampo('evasao-ajuste');
+  const pen = Math.max(0, numeroDoCampo('armadura-penalidade'));
+  const bruto = base + escudo + ajuste - pen;
+  const evasao = Math.max(0, Math.min(LIMITE_EVASAO, bruto));
+  evEl.textContent = String(evasao);
+  const bloco = document.getElementById('evasaoBloco');
+  if (bloco) {
+    bloco.title = `Evasão ${evasao}: base ${base} (metade de ${des.nome} ${des.value} + ${per.nome} ${per.value}, arredondado para cima)` +
+      (escudo ? ' + escudo 1' : '') + (ajuste ? ` ${ajuste > 0 ? '+' : '−'} ajuste ${Math.abs(ajuste)}` : '') + (pen ? ` − armadura ${pen}` : '') +
+      (bruto > LIMITE_EVASAO ? ` (limitada a ${LIMITE_EVASAO})` : '');
+  }
+
+  const dur = Math.min(MAX_DURABILIDADE, Math.max(0, numeroDoCampo('armadura-durabilidade')));
+  const marcas = Math.min(dur, Math.max(0, numeroDoCampo('armadura-marcas')));
+  const quebrada = dur > 0 && marcas >= dur;
+  const reducao = Math.max(0, numeroDoCampo('armadura-protecao'));
+  document.getElementById('armaduraValor').textContent = String(quebrada ? 0 : reducao);
+  const arm = document.getElementById('armaduraBloco');
+  if (arm) {
+    arm.classList.toggle('quebrada', quebrada);
+    arm.title = quebrada ? 'Armadura quebrada: precisa de reparo' : `Armadura: Redução ${reducao}` + (dur ? `, Durabilidade ${dur - marcas}/${dur}` : '');
+  }
+  document.querySelectorAll('#durabilidadeGrid .mini-escudo').forEach((b) => {
+    const i = parseInt(b.dataset.i, 10);
+    b.classList.toggle('fora', i > dur);
+    b.classList.toggle('marcado', i <= marcas);
+    b.disabled = i > dur;
+    b.setAttribute('aria-label', `Durabilidade ${i}: ${i > dur ? 'indisponível' : i <= marcas ? 'marcada' : 'livre'}`);
+  });
+
+  const ch = document.getElementById('chipEscudo');
+  if (ch) { ch.classList.toggle('on', !!escudo); ch.setAttribute('aria-pressed', String(!!escudo)); }
 }
 
 function buildDescription() {
@@ -401,8 +1186,6 @@ function setDefaults() {
     group.querySelector('.bar-max').textContent = max;
     updateBarFill(group);
   });
-  document.querySelector('.defesa-value').textContent = '16';
-  document.querySelector('.deslocamento-box').textContent = '18m/12q';
 }
 
 /* ==========================================================================
@@ -427,7 +1210,7 @@ function wireBarArrows() {
 
 /** Mantém os campos numéricos editáveis (vida/sanidade/força/defesa) só com dígitos. */
 function wireEditableNumberFields() {
-  document.querySelectorAll('.bar-current, .bar-max, .defesa-value').forEach((el) => {
+  document.querySelectorAll('.bar-current, .bar-max').forEach((el) => {
     el.addEventListener('input', () => {
       const clean = el.textContent.replace(/[^\d]/g, '');
       if (clean !== el.textContent) el.textContent = clean;
@@ -540,6 +1323,7 @@ function wireToolbar() {
 
 let saveTimeout = null;
 function scheduleSave() {
+  atualizarCombate();
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(saveState, 350);
 }
@@ -685,6 +1469,14 @@ function migrarNomesAntigos(state) {
 function applyState(state) {
   if (!state) return;
   migrarNomesAntigos(state);
+  migrarInventarioAntigo(state);
+  // A caixa "Anotações" da página 2 saiu; o texto antigo vai para a página de anotações (+)
+  if (state.fields && state.fields['anotacoes']) {
+    const antigo = String(state.fields['anotacoes']).trim();
+    const atual = String(state.fields['notas-livres'] || '');
+    if (antigo && !atual.includes(antigo)) state.fields['notas-livres'] = atual ? atual + '\n\n' + antigo : antigo;
+    delete state.fields['anotacoes'];
+  }
 
   Object.entries(state.fields || {}).forEach(([key, value]) => {
     const input = document.querySelector(`input${keySelector(key)}`);
@@ -729,7 +1521,9 @@ function applyState(state) {
     }
   });
 
+  renderBolsa();
   refreshNotes(true); // abre a página de anotações se houver texto salvo
+  atualizarCombate();
   gravarResumo();
 }
 
@@ -1563,6 +2357,52 @@ function wireFundo() {
 }
 
 /* ==========================================================================
+   PÁGINA 3 — PERSONAGEM (descrição, aparência, personalidade, aliados, história)
+   ========================================================================== */
+
+/** Tabela simples (cabeçalho + N linhas de texto livre) no estilo das de Combate. */
+function buildTabelaLivre(containerId, prefixo, colunas, linhas) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  const table = document.createElement('table');
+  table.className = 'combat-table inv-table';
+  const cg = document.createElement('colgroup');
+  colunas.forEach(([, , w]) => { const col = document.createElement('col'); col.style.width = w + '%'; cg.appendChild(col); });
+  table.appendChild(cg);
+  const thead = document.createElement('thead');
+  const trh = document.createElement('tr');
+  colunas.forEach(([, t]) => { const th = document.createElement('th'); th.textContent = t; trh.appendChild(th); });
+  thead.appendChild(trh);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for (let n = 0; n < linhas; n++) {
+    const tr = document.createElement('tr');
+    colunas.forEach(([k, t, , centro]) => {
+      const td = document.createElement('td');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.key = `${prefixo}-${n}-${k}`;
+      input.setAttribute('aria-label', `${t} (linha ${n + 1})`);
+      if (centro) input.classList.add('num-centro');
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+}
+
+/** Página 3 (Personagem): tabela de Aliados e rivais e retrato grande. */
+function buildPaginaPersonagem() {
+  // Aliados e rivais (uma tabela só; a coluna "Relação" diz quem é quem)
+  buildTabelaLivre('aliadosGrid', 'aliado', [['nome', 'Nome', 28], ['relacao', 'Relação', 24], ['obs', 'Observações', 48]], 6);
+
+  // Retrato grande
+  setupPortraitUpload('portraitBtn-pers', 'portraitInput-pers', 'portraitImg-pers');
+}
+
+/* ==========================================================================
    5d) ANOTAÇÕES — página extra aberta pelo "+" embaixo da ficha
    Sem título, sem formatação. A página cresce conforme a pessoa escreve,
    pode ser minimizada (o texto fica guardado) e sai no PDF junto com a ficha.
@@ -1585,6 +2425,7 @@ function refreshNotes(abrirSeTemTexto) {
   if (!page) return;
   const temTexto = text.value.trim() !== '';
   mirror.textContent = text.value;
+  atualizarQDInfo();
   page.classList.toggle('tem-texto', temTexto);
   add.classList.toggle('tem-texto', temTexto);
   if (abrirSeTemTexto && temTexto) setNotesOpen(true);
@@ -1621,11 +2462,14 @@ document.addEventListener('DOMContentLoaded', () => {
   buildStatusRows(document.querySelector('#statusBlock-sanidade .status-rows'), SANIDADE_STATES, 'sanidade');
   buildAttributesGrid();
   buildSkillsGrid();
-  buildBlankRows('outrasRows', 9, 'outras');
-  buildBlankRows('antecedentesRows', 9, 'antecedentes');
+  buildBlankRows('outrasRows', 5, 'outras');
+  buildBlankRows('antecedentesRows', 5, 'antecedentes');
   buildQDRows('qualidadesRows', 'qualidade', 6);
   buildQDRows('defeitosRows', 'defeito', 6);
   buildWeaponsAndArmor();
+  buildBolsa();
+  buildPaginaPersonagem();
+  montarDurabilidade();
   buildDescription();
 
   // Valores padrão do modelo original.
@@ -1643,6 +2487,7 @@ document.addEventListener('DOMContentLoaded', () => {
   wireAjusteManual();
   wireIniciativa();
   wireNotes();
+  wireQDPop();
   wireSettings();
 
   // Atalhos vindos da página inicial: ficha.html#config e ficha.html#anotacoes

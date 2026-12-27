@@ -52,9 +52,10 @@ async function ligarOnline() {
     esquecerMesa(); try { localStorage.removeItem('artemis_vinculo'); } catch (e) { /* tanto faz */ }
     location.reload();
   });
-  status('ok', sessao.mestre ? 'Conectado como mestre' : 'Conectado à Artemis');
+  status('ok', sessao.mestre ? 'Conectado como mestre' : sessao.convidado ? 'Conectado como convidado' : 'Conectado à Artemis');
   if (nome) $('ola').textContent = 'Olá, ' + nome.split(' ')[0];
 
+  if (sessao.convite) { status('', 'Convite pendente'); $('mesaInfo').textContent = 'Você tem um convite: toque em Entrar na mesa e digite o seu nome.'; return; }
   if (!sessao.mesa) { $('mesaInfo').textContent = 'Para entrar na mesa, use o comando /mesa no Discord e abra o link.'; return; }
   if (sessao.mestre) $('atFichas').hidden = false;
 

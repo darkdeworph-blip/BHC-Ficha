@@ -82,6 +82,7 @@ export function criarLocal() {
       salvar: async (cenaId, id, patch) => { const o = (dados.itens[cenaId] || {})[id]; if (o) { Object.assign(o, patch, { atualizado: agora() }); salvar(); } },
       apagar: async (cenaId, id) => { if (dados.itens[cenaId]) { delete dados.itens[cenaId][id]; salvar(); } },
       apagarLote: async (cenaId, ids) => { ids.forEach((id) => { if (dados.itens[cenaId]) delete dados.itens[cenaId][id]; }); salvar(); },
+      restaurarLote: async (cenaId, lista) => { lista.forEach(([id, d]) => { (dados.itens[cenaId] = dados.itens[cenaId] || {})[id] = copia(d); }); salvar(); },
       salvarLote: async (cenaId, lista) => { lista.forEach(([id, patch]) => { const o = (dados.itens[cenaId] || {})[id]; if (o) Object.assign(o, patch, { atualizado: agora() }); }); salvar(); },
     },
     midia: {
@@ -90,17 +91,20 @@ export function criarLocal() {
       apagar: async (mid) => { const u = memoria.get(mid); if (u) URL.revokeObjectURL(u); memoria.delete(mid); },
       limparAntigas: async () => {},
     },
+    convite: { ouvir: (cb) => { queueMicrotask(() => cb(null)); return () => {}; }, salvar: async () => {} },
+    membros: { ouvir: (cb) => { queueMicrotask(() => cb([])); return () => {}; }, remover: async () => {} },
     presenca: {
       ouvir: (cb) => { queueMicrotask(() => cb([{ id: 'local', nome: 'Você', sigla: 'VC', cor: '#CC7A00', mestre: true, visto: agora() }])); return () => {}; },
       bater: async () => {},
     },
+    rolagens: { ouvir: (cb) => { queueMicrotask(() => cb([])); return () => {}; }, limpar: async () => {} },
     atividade: { registrar: async (texto) => { dados.atividade.unshift({ texto, em: agora() }); dados.atividade.length = Math.min(dados.atividade.length, 20); salvar(); } },
     fichas: {
       // no modo de teste só existe a ficha deste navegador
       ouvirTodas: (cb) => {
         let r = null;
         try { r = JSON.parse(localStorage.getItem('bhcResumo_v1') || 'null'); } catch (e) { /* sem ficha */ }
-        const lista = r ? [{ id: 'local', nome: r.nome || 'Minha ficha', dono: 'local', barras: { vida: { atual: r.vida?.cur ?? 10, max: r.vida?.max ?? 10 } } }] : [];
+        const lista = r ? [{ id: 'local', nome: r.nome || 'Minha ficha', dono: 'local', retrato: r.retrato || null, retrato_corpo: r.retrato_corpo || null, barras: { vida: { atual: r.vida?.cur ?? 10, max: r.vida?.max ?? 10 } } }] : [];
         queueMicrotask(() => cb(lista));
         return () => {};
       },
@@ -201,6 +205,13 @@ export function criarFirebase(sessao) {
           await lote.commit().catch(falhou('apagar itens'));
         }
       },
+      restaurarLote: async (cenaId, lista) => {
+        for (let i = 0; i < lista.length; i += 400) {
+          const lote = fb.writeBatch(db);
+          lista.slice(i, i + 400).forEach(([id, d]) => lote.set(ref('mesa_cenas', cenaId, 'itens', id), limpar(d)));
+          await lote.commit().catch(falhou('restaurar itens'));
+        }
+      },
       salvarLote: async (cenaId, lista) => {
         for (let i = 0; i < lista.length; i += 400) {
           const lote = fb.writeBatch(db);
@@ -236,9 +247,31 @@ export function criarFirebase(sessao) {
       },
     },
 
+    // convite por link (sem bot): código vigente + lista de convidados (só o mestre mexe)
+    convite: {
+      ouvir: (cb) => fb.onSnapshot(ref('mesa_convite', 'atual'), (d) => cb(d.exists() ? d.data() : null), erroOuvir('ao convite')),
+      salvar: (patch) => fb.setDoc(ref('mesa_convite', 'atual'), limpar(patch), { merge: true }).catch(falhou('convite')),
+    },
+    membros: {
+      ouvir: (cb) => fb.onSnapshot(col('mesa_membros'), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), erroOuvir('aos convidados')),
+      remover: (id) => fb.deleteDoc(ref('mesa_membros', id)).catch(falhou('convidado')),
+    },
+
     presenca: {
       ouvir: (cb) => fb.onSnapshot(col('mesa_presenca'), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), erroOuvir('à presença')),
       bater: (info) => fb.setDoc(ref('mesa_presenca', uid), limpar({ ...info, visto: agora() })).catch((e) => console.warn('Mesa: presença', e)),
+    },
+
+    rolagens: {
+      ouvir: (cb) => fb.onSnapshot(fb.query(col('mesa_rolagens'), fb.orderBy('criado_em', 'desc'), fb.limit(40)), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), erroOuvir('ao histórico de rolagens')),
+      limpar: async () => {
+        const snap = await fb.getDocs(col('mesa_rolagens'));
+        for (let i = 0; i < snap.docs.length; i += 400) {
+          const lote = fb.writeBatch(db);
+          snap.docs.slice(i, i + 400).forEach((d) => lote.delete(d.ref));
+          await lote.commit();
+        }
+      },
     },
 
     atividade: {
