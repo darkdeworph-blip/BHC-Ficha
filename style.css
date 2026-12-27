@@ -1507,3 +1507,13 @@ html.sem-notas-pdf .notes-page { display: none !important; }
 .qd-row .qd-info { display: none; }
 .qd-row.com-nome .qd-info { display: block; }
 .armor-table td.c-vazio { background: transparent; }
+
+/* ---- Página 1: mais respiro (margens de cima e de baixo iguais, linhas e blocos menos colados) ---- */
+#page1 { padding-top: 13mm; padding-bottom: 13mm; }
+#page1 .col-left { gap: 2.6mm; }
+#page1 .col-center { gap: 3.2mm; }
+#page1 .header-grid { margin-bottom: 8mm; }
+#page1 .section-title { margin: 9mm 0 5.5mm; }
+#page1 .header-grid + .section-title { margin-top: 5mm; }
+#page1 .attr-column-heading, #page1 .skill-column-heading { margin-bottom: 3.6mm; }
+#page1 .trait-row { height: 6.85mm; }
